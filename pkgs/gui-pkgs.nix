@@ -21,29 +21,9 @@
       if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
       else pkgs.callPackage ./orca/package.nix { };
 
-    ownPkgs.openage = {}:
-      if !pkgs.stdenv.hostPlatform.isUnix then null
-      else pkgs.callPackage ./games/openage/package.nix { };
-
-    ownPkgs.openclonk = {}:
-      if !pkgs.stdenv.hostPlatform.isDarwin then null
-      else pkgs.callPackage ./games/openclonk/package.nix { };
-
-    ownPkgs.urbanterror = {}:
-      if !pkgs.stdenv.hostPlatform.isDarwin then null
-      else pkgs.callPackage ./games/urbanterror/package.nix { };
-
-    ownPkgs.warsow = {}:
-      if !pkgs.stdenv.hostPlatform.isDarwin then null
-      else pkgs.callPackage ./games/warsow/package.nix { };
-
     ownPkgs.zed-delta = {}:
       if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
       else pkgs.callPackage ./zed-delta/package.nix { };
-
-    ownPkgs.openspades = {}:
-      if !pkgs.stdenv.hostPlatform.isDarwin then null
-      else pkgs.callPackage ./games/openspades/package.nix { };
 
     ownPkgs.antigravity = {}:
       let

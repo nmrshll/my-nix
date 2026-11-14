@@ -96,6 +96,7 @@ with builtins; let
   flakeModules.ownPkgs_cli = { ... }: { imports = [ ../pkgs/cli-pkgs.nix ]; };
   flakeModules.ownPkgs_editors = { ... }: { imports = [ ../pkgs/editor-pkgs.nix ]; };
   flakeModules.ownPkgs_gui = { ... }: { imports = [ ../pkgs/gui-pkgs.nix ]; };
+  flakeModules.ownPkgs_games = { ... }: { imports = [ ../pkgs/games.nix ]; };
   flakeModules.ownPkgs_libs = { ... }: { imports = [ ../pkgs/libs-pkgs.nix ]; };
   flakeModules.ownPkgs_services = { ... }: { imports = [ ../pkgs/service-pkgs.nix ]; };
 
