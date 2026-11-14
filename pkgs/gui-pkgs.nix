@@ -1,29 +1,9 @@
 {
   config.perSystem = { pkgs, l, inputs', ... }: {
 
-    ownPkgs.herdr-app = {}:
-      if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
-      else pkgs.callPackage ./herdr-app/package.nix { };
-
-    ownPkgs.herdr-paddock = {}:
-      pkgs.callPackage ./herdr-paddock/package.nix { };
-
     ownPkgs.dbdelve = {}:
       if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
       else pkgs.callPackage ./dbdelve/package.nix { };
-
-    ownPkgs.monocode = {}:
-      if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
-      else pkgs.callPackage ./monocode/package.nix { };
-
-    # nixpkgs' orca is the GNOME screen reader, not the coding-agent app.
-    ownPkgs.orca = {}:
-      if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
-      else pkgs.callPackage ./orca/package.nix { };
-
-    ownPkgs.zed-delta = {}:
-      if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
-      else pkgs.callPackage ./zed-delta/package.nix { };
 
     ownPkgs.antigravity = {}:
       let
@@ -267,15 +247,6 @@
             };
       in
       mkPkg { };
-
-    ownPkgs.comfy-ui = {}:
-      if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null else
-      pkgs.callPackage ./comfy-ui/package.nix {
-        comfyui = pkgs.callPackage ./comfy-ui/backend.nix {
-          upstream = inputs'.nixpkgs-unstable.legacyPackages.comfyui;
-        };
-      };
-    ownPkgs.comfy-ui-model-downloader = {}: pkgs.callPackage ./comfy-ui/downloader.nix { };
 
     # ABANDONED
     # ownPkgs.ito = { pkgs, version ? "0.9.0" }:

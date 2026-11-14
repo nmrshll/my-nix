@@ -59,7 +59,7 @@ declares downloads; no network transfer happens while evaluating or building Nix
 The downloader's regression checks use tiny loopback fixtures, not real weights:
 
 ```sh
-PYTHONDONTWRITEBYTECODE=1 python3 pkgs/comfy-ui/test_download_models.py
+PYTHONDONTWRITEBYTECODE=1 python3 pkgs/gen-ai/comfy-ui/test_download_models.py
 ```
 
 For a focused build without evaluating unrelated custom packages:

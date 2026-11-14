@@ -23,7 +23,7 @@ let
           unset NIX_PYTHONPATH PYTHONPATH
           exec ${lib.getExe backend.pythonEnv} "$@"
         ''} "$out/bin/comfyui-python"
-        install -m755 ${pkgs.replaceVars ./configure-desktop.py { python = lib.getExe python3; }} "$out/bin/comfyui-configure-desktop"
+        install -m755 ${pkgs.replaceVars ./comfy-ui/configure-desktop.py { python = lib.getExe python3; }} "$out/bin/comfyui-configure-desktop"
       '';
     });
 in mkPkg { }
