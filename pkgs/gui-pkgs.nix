@@ -16,6 +16,11 @@
       if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
       else pkgs.callPackage ./monocode/package.nix { };
 
+    # nixpkgs' orca is the GNOME screen reader, not the coding-agent app.
+    ownPkgs.orca = {}:
+      if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
+      else pkgs.callPackage ./orca/package.nix { };
+
     ownPkgs.openage = {}:
       if !pkgs.stdenv.hostPlatform.isUnix then null
       else pkgs.callPackage ./games/openage/package.nix { };
