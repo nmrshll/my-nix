@@ -121,11 +121,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794502958,
-        "narHash": "sha256-Lo+GSVUuPqq/U6Kxh5HUSsCXGrDdMDiLB0WR1jWzE9g=",
+        "lastModified": 1794561206,
+        "narHash": "sha256-sMKD/QHENOGNz/RWB8QHT96aXrs7aH4qyH82cbJSy8w=",
         "ref": "refs/heads/main",
-        "rev": "486fb98d9e0daf131e3c23c3c21875ab27e440b0",
-        "revCount": 359,
+        "rev": "b15088c130a3058624c8c69b6640c1dcb296f107",
+        "revCount": 362,
         "type": "git",
         "url": "ssh://git@gitlab.com/nmrshll/tools.git"
       },
