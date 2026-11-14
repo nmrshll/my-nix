@@ -43,7 +43,7 @@ settings, failure status, termination, and missing cache directories. Verify
 URL delivery through macOS after rebuilding and restarting an already running
 Brave; a handler-ID check alone cannot establish that the page opens.
 
-Run `python3 pkgs/brave-settings/test-brave-url-relay.py <built-app>/Contents/MacOS/Brave\ Browser`
+Run `python3 pkgs/browsers/brave-settings/test-brave-url-relay.py <built-app>/Contents/MacOS/Brave\ Browser`
 for an isolated live AppKit test. It sends actual HTTP and HTTPS open-URL events
 to a temporary app with a fake browser backend, checks exact argument forwarding
 and exit cleanup, then unregisters the test app. It also exercises plain
@@ -52,7 +52,7 @@ during URL forwarding. The temporary app is created under `~/Applications` so
 LaunchServices can select it for that scheme. The test does not change the
 HTTP/HTTPS default browser or read a real browser profile.
 
-Run `python3 pkgs/brave-settings/test-brave-dock-quit.py <built-app>/Contents/MacOS/Brave\ Browser`
+Run `python3 pkgs/browsers/brave-settings/test-brave-dock-quit.py <built-app>/Contents/MacOS/Brave\ Browser`
 for the isolated live Quit regression test. It compiles `test-brave-browser.m`
 as a native fake browser behind a waiting shell wrapper, sends the same normal
 Quit request used by the Dock, and checks browser exit, wrapper cleanup, and
@@ -65,7 +65,7 @@ override and passed both live relay tests and strict bundle signature checks.
 All seven settings-launcher tests passed. The Quit test also reproduced the
 missing-forwarding failure against the previously installed launcher.
 
-Run `python3 pkgs/brave-settings/test-brave-dock-reopen.py <built-app>/Contents/MacOS/Brave\ Browser`
+Run `python3 pkgs/browsers/brave-settings/test-brave-dock-reopen.py <built-app>/Contents/MacOS/Brave\ Browser`
 for the isolated Dock reopen regression test. A native fake browser owns a real
 window behind the waiting shell wrapper. Repeated reopen events must reuse its
 window, and reopening after all windows close must create exactly one visible

@@ -99,6 +99,7 @@ with builtins; let
   flakeModules.ownPkgs_games = { ... }: { imports = [ ../pkgs/games.nix ]; };
   flakeModules.ownPkgs_genAi = { ... }: { imports = [ ../pkgs/gen-ai.nix ]; };
   flakeModules.ownPkgs_programming = { ... }: { imports = [ ../pkgs/programming.nix ]; };
+  flakeModules.ownPkgs_browsers = { ... }: { imports = [ ../pkgs/browsers.nix ]; };
   flakeModules.ownPkgs_libs = { ... }: { imports = [ ../pkgs/libs-pkgs.nix ]; };
   flakeModules.ownPkgs_services = { ... }: { imports = [ ../pkgs/service-pkgs.nix ]; };
 

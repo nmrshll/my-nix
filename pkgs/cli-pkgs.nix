@@ -1,9 +1,6 @@
 with builtins; {
-  imports = [ ./brave-settings ./programming.nix ];
+  imports = [ ./browsers.nix ./programming.nix ];
   config.perSystem = { pkgs, l, system, ... }: {
-
-    # Browser management CLI is not packaged by the pinned nixpkgs.
-    ownPkgs.puppeteer-browsers = {}: pkgs.callPackage ./puppeteer-browsers/package.nix { nodejs = pkgs.nodejs_24; };
 
     ownPkgs.atlassian-cli = {}:
       let
