@@ -1,5 +1,5 @@
 with builtins; {
-  imports = [ ./brave-settings.nix ./rust-dev-tools.nix ];
+  imports = [ ./brave-settings.nix ./programming.nix ];
   config.perSystem = { pkgs, l, system, ... }: {
 
     # Browser management CLI is not packaged by the pinned nixpkgs.

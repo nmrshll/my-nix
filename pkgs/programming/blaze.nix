@@ -1,7 +1,7 @@
 { lib, stdenvNoCC, fetchurl, makeWrapper, callPackage }:
 let
   # Update this toolchain with the release below (upstream harness/toolchain).
-  rust = callPackage ./toolchain.nix { };
+  rust = callPackage ./blaze/toolchain.nix { };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "blaze";

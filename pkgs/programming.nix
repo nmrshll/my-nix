@@ -1,15 +1,18 @@
 {
   perSystem = { pkgs, system, ... }: {
+    ownPkgs.dbdelve = {}:
+      if system == "aarch64-darwin" then pkgs.callPackage ./programming/dbdelve.nix { }
+      else null;
     # Nightly Cargo enables the unstable lock-aware global cache GC command.
     # Reuse the official Cargo component pinned by Blaze without its full toolchain.
     ownPkgs.cargo-nightly = { }:
-      if system == "aarch64-darwin" then pkgs.callPackage ./cargo-nightly/package.nix { }
+      if system == "aarch64-darwin" then pkgs.callPackage ./programming/cargo-nightly.nix { }
       else null;
     # The pinned nixpkgs Kache predates Blaze routing.
-    ownPkgs.kache = { }: pkgs.callPackage ./kache/package.nix { };
+    ownPkgs.kache = { }: pkgs.callPackage ./programming/kache.nix { };
     # nixpkgs' blaze is a C++ math library.
     ownPkgs.blaze = { }:
-      if system == "aarch64-darwin" then pkgs.callPackage ./blaze/package.nix { }
+      if system == "aarch64-darwin" then pkgs.callPackage ./programming/blaze.nix { }
       else null;
   };
 }

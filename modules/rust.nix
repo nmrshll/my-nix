@@ -1,7 +1,7 @@
 # thisFlake:
 with builtins; let
   flakeModules.rust = part@{ self, ... }: {
-    imports = [ ../pkgs/rust-dev-tools.nix (import ./skills/default.nix).flake.flakeModules.ai-skills ];
+    imports = [ ../pkgs/programming.nix (import ./skills/default.nix).flake.flakeModules.ai-skills ];
     aiSkills.skills = {
       gpui = ./skills/gpui;
       gpui-async = ./skills/gpui-async;
