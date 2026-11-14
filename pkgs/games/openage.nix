@@ -5,7 +5,27 @@ let
   python = python312.withPackages (ps: with ps; [
     mako pillow numpy lz4 pygments cython toml setuptools
   ]);
-  nyan = pkgs.callPackage ./nyan.nix { };
+  nyan = pkgs.callPackage (
+    { lib, stdenv, fetchFromGitHub, cmake, ninja, flex }:
+    stdenv.mkDerivation {
+      pname = "openage-nyan";
+      version = "0.3";
+      src = fetchFromGitHub {
+        owner = "SFTtech";
+        repo = "nyan";
+        tag = "v0.3";
+        hash = "sha256-bjz4aSS5RO+QuLd7kyblTPNcuQFhYK7sW1csNXHL4Qs=";
+      };
+      nativeBuildInputs = [ cmake ninja flex ];
+      cmakeFlags = [ "-DDOXYGEN_ENABLE=OFF" "-DREGISTER_USERPACKAGE=OFF" ];
+      meta = {
+        description = "Data description language used by openage";
+        homepage = "https://github.com/SFTtech/nyan";
+        license = lib.licenses.lgpl3Plus;
+        platforms = lib.platforms.unix;
+      };
+    }
+  ) { };
   fonts = makeFontsConf { fontDirectories = [ dejavu_fonts ]; };
 in
 stdenv.mkDerivation rec {
