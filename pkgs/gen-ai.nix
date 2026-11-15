@@ -1,8 +1,19 @@
-{
+{ inputs, ... }: {
   config.perSystem = { pkgs, l, lib, system, inputs', ... }:
     let
       herdr = import ./gen-ai/herdr.nix { inherit pkgs; };
+      unstable = import inputs.nixpkgs-unstable { inherit system; config = pkgs.config; };
     in {
+      ownPkgs.antigravity-cli = {}:
+        if system != "aarch64-darwin" then null else
+        pkgs.callPackage ./gen-ai/antigravity-cli.nix {
+          upstream = unstable.antigravity-cli;
+        };
+      ownPkgs.antigravity-app = {}:
+        if system != "aarch64-darwin" then null else
+        pkgs.callPackage ./gen-ai/antigravity-app.nix {
+          upstream = unstable.antigravity-hub;
+        };
       ownPkgs.herdr-app = {}:
         if system != "aarch64-darwin" then null else herdr.herdr-app;
       ownPkgs.herdr-core = {}:

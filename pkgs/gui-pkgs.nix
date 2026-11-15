@@ -1,29 +1,6 @@
 {
   config.perSystem = { pkgs, l, inputs', ... }: {
 
-    ownPkgs.antigravity = {}:
-      let
-        versions."1.16.5-6703236727046144".sha256 = "sha256:1nc2fsd4hmlvh1b5vh0ndffy6q7xng9xdb931c0dzkpz190alr0z";
-        mkPkg = { version ? "1.16.5-6703236727046144", ... }:
-          if pkgs.stdenv.hostPlatform.system != "aarch64-darwin" then null
-          else
-            let
-              url = pkgs.lib.forSystem {
-                aarch64-darwin = "https://edgedl.me.gvt1.com/edgedl/release2/j0qc3/antigravity/stable/${version}/darwin-arm/Antigravity.dmg";
-              };
-              sha256 = versions.${version}.sha256;
-              src = pkgs.fetchurl { inherit url sha256; };
-            in
-            pkgs.lib.darwin.installDmg {
-              inherit version url;
-              sha256 = versions.${version}.sha256;
-              appname = "Antigravity";
-              meta = { description = "AI-powered IDE"; homepage = "https://antigravity.google/"; };
-              passthru = { inherit versions mkPkg src; };
-            };
-      in
-      mkPkg { };
-
     ownPkgs.anytype = {}:
       let
         versions."0.54.37-alpha".sha256 = "1ggjj7fc2qivlx0ywsxasnp8qf3ciqfk6bp3iicirl2ski3jqp95";
