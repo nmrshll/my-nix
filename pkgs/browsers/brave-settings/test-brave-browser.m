@@ -63,7 +63,8 @@ int main(int argc, const char *argv[]) {
                 terminate] ? 0 : 1;
         }
         NSApplication *application = NSApplication.sharedApplication;
-        [application setActivationPolicy:NSApplicationActivationPolicyAccessory];
+        [application setActivationPolicy:NSProcessInfo.processInfo.environment[@"TEST_REGULAR"]
+            ? NSApplicationActivationPolicyRegular : NSApplicationActivationPolicyAccessory];
         TestBrowser *delegate = [[TestBrowser alloc] init];
         application.delegate = delegate;
         [application run];

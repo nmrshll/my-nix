@@ -55,6 +55,7 @@ with tempfile.TemporaryDirectory(prefix="brave-reopen-") as directory:
     wrapper.write_text("#!/bin/sh\n" + "\n".join([
         f"echo launch >> {shlex.quote(str(launches))}",
         f"export TEST_REOPEN={shlex.quote(str(reopen))}",
+        "export TEST_REGULAR=1",
         f"export TEST_CLOSE={shlex.quote(str(close))}",
         f"export TEST_READY={shlex.quote(str(ready))}",
         f"export TEST_QUIT={shlex.quote(str(quit_seen))}",
@@ -71,6 +72,15 @@ with tempfile.TemporaryDirectory(prefix="brave-reopen-") as directory:
         wait_for(ready.exists, "Native browser did not start")
         relay_pid = int(relay_pid_file.read_text())
         browser_pid = int(ready.read_text())
+        def check_policies():
+            source = f'''import AppKit
+for pid in [{relay_pid}, {browser_pid}] {{
+    print(NSRunningApplication(processIdentifier: pid_t(pid))?.activationPolicy.rawValue ?? -9)
+}}'''
+            policies = subprocess.check_output(["/usr/bin/swift", "-e", source], text=True).splitlines()
+            assert policies == ["1", "0"], f"relay/browser activation policies: {policies}"
+
+        check_policies()
         for state in ["reused", "reused", "created"]:
             reopen.unlink(missing_ok=True)
             if state == "created":
@@ -84,6 +94,7 @@ with tempfile.TemporaryDirectory(prefix="brave-reopen-") as directory:
             wait_for(reopen.exists, "Relay did not forward reopen to native browser")
             assert reopen.read_text() == f"{state}:1", reopen.read_text()
             assert launches.read_text().splitlines() == ["launch"], "Dock reopen launched another backend"
+            check_policies()
             print(f"Dock reopen: {state} one native window, no extra launcher invocation")
         subprocess.run([str(browser), "--quit", str(relay_pid)], check=True)
         wait_for(cleanup.exists, "Settings wrapper did not finish after browser exit")

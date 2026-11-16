@@ -86,3 +86,12 @@ suitable window exists. The isolated test checks URL forwarding and extra
 backend launches; real window counts and tab placement still need a browser
 session test. See nix-home's `docs/findings/default-browser.md` for the
 requirement and follow-up status.
+
+On 2026-11-16 an isolated regular-window backend showed that LaunchServices
+promotes the accessory relay to a Dock-visible regular app on reopen and URL
+delivery. The relay now restores accessory mode asynchronously after both
+events. The reopen test checks that the relay remains accessory while its fake
+browser is regular; the URL test checks the relay after HTTP, HTTPS and default
+scheme routing. The configured package passed those tests, the Quit test and
+strict signature verification. These checks use isolated fake backends; actual
+Dock tiles and real-profile routing still require a switch and normal restart.

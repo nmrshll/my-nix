@@ -10,6 +10,14 @@
 @end
 
 @implementation BraveRelay
+- (void)hideRelayAfterEvent:(NSApplication *)application {
+    // LaunchServices promotes an accessory app when reopening it or routing a
+    // URL. Demote after event delivery so Chromium owns the only Dock tile.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [application setActivationPolicy:NSApplicationActivationPolicyAccessory];
+    });
+}
+
 - (BOOL)isBrowserProcess:(pid_t)pid {
     // The settings launcher waits for Chromium through one or more shell
     // wrappers. Target its native descendant, never the relay's bundle ID:
@@ -54,7 +62,7 @@
 }
 
 - (void)application:(NSApplication *)application openURLs:(NSArray<NSURL *> *)urls {
-    (void)application;
+    [self hideRelayAfterEvent:application];
     NSMutableArray<NSString *> *arguments = [NSMutableArray array];
     for (NSURL *url in urls) [arguments addObject:url.absoluteString];
     NSTask *request = [self launch:arguments];
@@ -92,11 +100,11 @@
 }
 
 - (BOOL)applicationShouldHandleReopen:(NSApplication *)application hasVisibleWindows:(BOOL)visible {
-    (void)application;
     (void)visible;
     // The relay has no windows; `visible` says nothing about Chromium's windows.
     // A fresh no-argument invocation can create a new window in that session.
     [self reopenBrowserWithRetries:50];
+    [self hideRelayAfterEvent:application];
     return NO;
 }
 @end

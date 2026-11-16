@@ -62,16 +62,24 @@ if len(sys.argv) == 1:
         subprocess.run([register, "-f", str(app)], check=True)
         subprocess.run(["/usr/bin/open", "-a", str(app)], check=True)
         wait_for(pid_file.exists, "Relay did not start the browser backend")
+        relay_pid = int(pid_file.read_text())
+        def check_accessory():
+            source = f'import AppKit; print(NSRunningApplication(processIdentifier: {relay_pid})?.activationPolicy.rawValue ?? -9)'
+            policy = subprocess.check_output(["/usr/bin/swift", "-e", source], text=True).strip()
+            assert policy == "1", f"URL delivery left relay Dock-visible: policy {policy}"
+
         for url in ["http://example.com/relay-http", "https://example.org/relay-https"]:
             subprocess.run(["/usr/bin/open", "-a", str(app), url], check=True)
             wait_for(lambda: [url] in [json.loads(line) for line in log.read_text().splitlines()],
                      f"URL event was not forwarded: {url}")
+            check_accessory()
             print(f"Forwarded {url}")
         # Exercise plain `open URL` too, without changing HTTP/HTTPS defaults.
         routed_url = "nix-brave-relay-test://external/default-route"
         subprocess.run(["/usr/bin/open", routed_url], check=True)
         wait_for(lambda: [routed_url] in [json.loads(line) for line in log.read_text().splitlines()],
                  "Default URL routing did not reach the relay")
+        check_accessory()
         print("Forwarded URL through plain open without an explicit app")
         calls = [json.loads(line) for line in log.read_text().splitlines()]
         assert calls.count([]) == 1, f"URL delivery caused extra empty browser launches: {calls}"
