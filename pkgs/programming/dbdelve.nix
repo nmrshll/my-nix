@@ -1,11 +1,11 @@
 { pkgs, lib }:
 let
-  version = "0.6.1";
+  version = "0.7.3";
 in
 (pkgs.lib.darwin.installDmg {
   inherit version;
   url = "https://github.com/ShayanAbbas1/dbdelve/releases/download/v${version}/DBDelve-${version}.dmg";
-  sha256 = "sha256-Y8hRlfsr+Jk3PpbDsdEVHvSr/7Z6N8dlk6v8TPOCrmE=";
+  sha256 = "sha256-V5WpTfOpX8uLoeDjqHGpWZtLYacaOnXWaE4JxfL01Do=";
   appname = "DBDelve";
   meta = {
     description = "Native multi-engine database client built with Rust and GPUI";
