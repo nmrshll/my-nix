@@ -1,5 +1,9 @@
 {
   perSystem = { pkgs, system, ... }: {
+    # Neither pinned nixpkgs input provides DBFlux.
+    ownPkgs.dbflux = {}:
+      if system == "aarch64-darwin" then pkgs.callPackage ./programming/dbflux.nix { }
+      else null;
     ownPkgs.dbdelve = {}:
       if system == "aarch64-darwin" then pkgs.callPackage ./programming/dbdelve.nix { }
       else null;
