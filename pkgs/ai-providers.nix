@@ -2,6 +2,10 @@
 # plus AI-powered tools (as opposed to ai-agents.nix, which holds AI coding agents).
 with builtins; {
   config.perSystem = { pkgs, l, lib, system, ... }: {
+    # Neither pinned nixpkgs input packages Rapid-MLX.
+    ownPkgs.rapid-mlx = {}:
+      if system == "aarch64-darwin" then pkgs.callPackage ./gen-ai/rapid-mlx.nix { }
+      else null;
     # The pinned nixpkgs Ollama versions predate the current macOS release.
     ownPkgs.ollama = {}:
       if system == "aarch64-darwin" then pkgs.callPackage ./gen-ai/ollama.nix { }
