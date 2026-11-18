@@ -4,6 +4,10 @@
       herdr = import ./gen-ai/herdr.nix { inherit pkgs; };
       unstable = import inputs.nixpkgs-unstable { inherit system; config = pkgs.config; };
     in {
+      # The pinned nixpkgs releases predate LM Studio 0.4.28.
+      ownPkgs.lmstudio = {}:
+        if system != "aarch64-darwin" then null else
+        pkgs.callPackage ./gen-ai/lmstudio.nix { };
       ownPkgs.antigravity-cli = {}:
         if system != "aarch64-darwin" then null else
         pkgs.callPackage ./gen-ai/antigravity-cli.nix {
