@@ -2,6 +2,10 @@
 # plus AI-powered tools (as opposed to ai-agents.nix, which holds AI coding agents).
 with builtins; {
   config.perSystem = { pkgs, l, lib, system, ... }: {
+    # The pinned nixpkgs Ollama versions predate the current macOS release.
+    ownPkgs.ollama = {}:
+      if system == "aarch64-darwin" then pkgs.callPackage ./gen-ai/ollama.nix { }
+      else null;
 
     # Cactus engine: on-device inference (LLM/VLM/ASR), CQ quantization and the
     # OpenAI-compatible `cactus serve`. Upstream split the product in 3.x:
