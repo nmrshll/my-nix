@@ -12,8 +12,7 @@
 { l, self, ... }:
 with builtins; let
   flakeModules.web = { lib, ... }: {
-    imports = [ ((import ./zellij-utils.nix { }).flake.flakeModules.zellij-utils) ];
-    perSystem = { pkgs, lib, config, bash, ... }:
+    perSystem = { pkgs, lib, config, bash, l, ... }:
       let
         cfg = config.web;
 
@@ -178,22 +177,22 @@ with builtins; let
           (name: "${name}) app=${lib.escapeShellArg resolvedApps.${name}.dir}; port=${toString resolvedApps.${name}.port} ;;")
           appNames);
 
-        webAll = config.zellijUtils.mkSession {
-          name = "web-all";
-          before = ''
-            cd ${bash.wd}
-            ${installCmd}
-          '';
-          panes = map (name: {
-            inherit name;
-            command = ''
-              cd ${lib.escapeShellArg resolvedApps.${name}.dir} || exit 1
-              port=${toString resolvedApps.${name}.port}
-              export WEB_DEV_PORT="$port"
-              exec ${pm}/bin/${pmName} run dev ${devPortArgs}
-            '';
-          }) appNames;
-        };
+        webAll = pkgs.writeShellScriptBin "web-all" ''
+          cd ${bash.wd} || exit 1
+          ${installCmd} || exit $?
+          ${l.mkZmux {
+            supervise = true;
+            commands = map (name: {
+              inherit name;
+              command = ''
+                cd ${lib.escapeShellArg resolvedApps.${name}.dir} || exit 1
+                port=${toString resolvedApps.${name}.port}
+                export WEB_DEV_PORT="$port"
+                exec ${pm}/bin/${pmName} run dev ${devPortArgs}
+              '';
+            }) appNames;
+          }}
+        '';
         scripts = mapAttrs (n: t: pkgs.writeShellScriptBin n t) {
           web-install = ''
             set -euo pipefail

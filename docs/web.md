@@ -109,4 +109,4 @@ Playwright suite reuses it and tests the previous build.
 `NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false` are exported so the shell
 cannot silently fetch a manager other than the one Nix provides.
 
-Run `web-all` to install the workspace once and start every configured app in its own Zellij pane. Press Ctrl+Q to stop the session and all its servers. Ctrl+C also quits from normal mode. The session owns only the processes that it started.
+Run `web-all` to install the workspace once and start every configured app in its own Zellij tab using [`mkZmux`](zellij.md). Use Alt+Up and Alt+Down to switch tabs. Press Ctrl+C in normal mode or Ctrl+Q to quit the session and stop its servers and their child processes.

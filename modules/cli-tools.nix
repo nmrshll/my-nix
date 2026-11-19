@@ -300,11 +300,13 @@
         # any previous session with the same name - i.e. spawned by a
         # previous run of this same script - is torn down on launch,
         # gracefully first, forcefully if it lingers; other sessions are
-        # left alone)
+        # left alone). Set supervise = true for process-group cleanup and
+        # a dedicated session that also quits when the launcher is signaled.
         mkZmux = commandSetArg:
           let
             commandSet = if isList commandSetArg then commandSetArg else commandSetArg.commands;
             session = if isList commandSetArg then null else commandSetArg.session or null;
+            supervise = !isList commandSetArg && (commandSetArg.supervise or false);
 
             teardownPrevious =
               if session == null then ""
@@ -312,9 +314,17 @@
                 ${zmuxKillLib}
                 _zmux_teardown_session "${pkgs.zellij}/bin/zellij" "${session}"
               '';
-            sessionFlag = if session == null then "" else ''--session "${session}"'';
+            zellij = "${pkgs.zellij}/bin/zellij";
+            sessionFlag =
+              if supervise then ''--session "$_zmux_session"''
+              else if session == null then ""
+              else ''--session "${session}"'';
 
-            mkCmd = cmd: "${(pkgs.writeShellScriptBin "cmd" cmd)}/bin/cmd";
+            mkCmd = cmd:
+              let script = "${(pkgs.writeShellScriptBin "cmd" cmd)}/bin/cmd";
+              in if supervise then pkgs.writeShellScript "zmux-supervised" ''
+                exec ${pkgs.python3}/bin/python3 ${../utils/zellij-pane.py} ${script}
+              '' else script;
 
             verticalTabsPlugin = pkgs.fetchurl {
               url = "https://github.com/cfal/zellij-vertical-tabs/releases/download/v0.1.0/zellij-vertical-tabs.wasm";
@@ -409,8 +419,8 @@
                   }
                 }
                 ${l.concatStringsSep "\n" (map (entry: ''
-                  tab name="${entry.name or (l.strings.substring 0 20 entry.command)}" {
-                    pane name="${entry.name or (l.strings.substring 0 20 entry.command)}" focus=true command="${mkCmd entry.command}"
+                  tab name=${toJSON (entry.name or (l.strings.substring 0 20 entry.command))} {
+                    pane name=${toJSON (entry.name or (l.strings.substring 0 20 entry.command))} focus=true command="${mkCmd entry.command}"
                   }
                 '') commandSet)}
               }
@@ -420,19 +430,43 @@
               show_startup_tips false
               show_release_notes false
               on_force_close "quit"
+              ${l.optionalString supervise ''
+                session_serialization false
+                keybinds {
+                  normal {
+                    bind "Ctrl c" { Quit; }
+                  }
+                }
+              ''}
             '';
             cleanup-all = ''            ${l.concatStringsSep "\n" (map (entry:
               if entry ? cleanup then entry.cleanup else ""
             ) commandSet)}'';
+            launch = ''${zellij} --config ${config} ${sessionFlag} --new-session-with-layout ${layout}'';
           in
           ''
             ${cleanup-all}
             ${teardownPrevious}
             ${mkGrantPluginPermissions verticalTabsPlugin}
+          '' + (if supervise then ''
+            _zmux_session="${if session == null then "zmux-$$" else session}"
+            _zmux_cleanup() {
+              ${zellij} kill-session "$_zmux_session" >/dev/null 2>&1 || true
+              ${zellij} delete-session "$_zmux_session" >/dev/null 2>&1 || true
+              ${cleanup-all}
+            }
+            trap _zmux_cleanup EXIT
+            trap 'exit 130' INT
+            trap 'exit 143' TERM
+            trap 'exit 129' HUP
+            unset ZELLIJ ZELLIJ_SESSION_NAME
+            ${launch} <&0 &
+            wait "$!"
+          '' else ''
             set -x
-            ${pkgs.zellij}/bin/zellij --config ${config} ${sessionFlag} --new-session-with-layout ${layout}
+            ${launch}
             ${cleanup-all}
-          '';
+          '');
 
         mkPc = commandSet:
           let
