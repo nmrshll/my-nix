@@ -33,8 +33,8 @@ with builtins; let
 
         runAllExec = script: "exec ${runAll script}";
 
-        # pnpm forwards through `--`; yarn 1 does not need it.
-        devPortArgs = if pmName == "yarn" then "--port \"$port\"" else "-- --port \"$port\"";
+        # Arguments after the script name are forwarded to the dev command.
+        devPortArgs = ''--port "$port"'';
 
         # ---- app discovery -------------------------------------------------
         # Explicit `web.apps` wins. Otherwise read the workspace file and

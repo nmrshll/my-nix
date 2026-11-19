@@ -91,7 +91,7 @@ let
 
     # web-dev installs before starting and forwards the hashed port.
     dev-installs = lib.hasInfix "install" devScript;
-    dev-forwards-port = lib.hasInfix "--port" devScript;
+    dev-forwards-port = lib.hasInfix '' run dev --port "$port"'' devScript;
     dev-exports-port = lib.hasInfix "WEB_DEV_PORT" devScript;
     # Each app arm must carry its own port: matching by name again after
     # rewriting `app` to a path silently left the port empty.
