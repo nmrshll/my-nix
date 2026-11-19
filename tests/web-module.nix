@@ -53,7 +53,7 @@ let
 
   checks = {
     scripts-installed = builtins.all (n: builtins.elem n scriptNames)
-      [ "web-install" "web-codegen" "web-typecheck" "web-build" "web-check" "web-dev" "web-ports" "web-stop" ];
+      [ "web-install" "web-codegen" "web-typecheck" "web-build" "web-check" "web-dev" "web-all" "web-ports" "web-stop" ];
 
     node-is-26 = lib.hasPrefix "nodejs-26" (system.web.nodePackage.name or "");
     manager-defaults-to-pnpm = system.web.packageManager == "pnpm";

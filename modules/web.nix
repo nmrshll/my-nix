@@ -12,6 +12,7 @@
 { l, self, ... }:
 with builtins; let
   flakeModules.web = { lib, ... }: {
+    imports = [ ((import ./zellij-utils.nix { }).flake.flakeModules.zellij-utils) ];
     perSystem = { pkgs, lib, config, bash, ... }:
       let
         cfg = config.web;
@@ -177,6 +178,22 @@ with builtins; let
           (name: "${name}) app=${lib.escapeShellArg resolvedApps.${name}.dir}; port=${toString resolvedApps.${name}.port} ;;")
           appNames);
 
+        webAll = config.zellijUtils.mkSession {
+          name = "web-all";
+          before = ''
+            cd ${bash.wd}
+            ${installCmd}
+          '';
+          panes = map (name: {
+            inherit name;
+            command = ''
+              cd ${lib.escapeShellArg resolvedApps.${name}.dir} || exit 1
+              port=${toString resolvedApps.${name}.port}
+              export WEB_DEV_PORT="$port"
+              exec ${pm}/bin/${pmName} run dev ${devPortArgs}
+            '';
+          }) appNames;
+        };
         scripts = mapAttrs (n: t: pkgs.writeShellScriptBin n t) {
           web-install = ''
             set -euo pipefail
@@ -253,7 +270,7 @@ with builtins; let
               ( cd "$dir" && "$bin" preview stop >/dev/null 2>&1 || true )
             done
           '';
-        };
+        } // lib.optionalAttrs (appNames != [ ]) { web-all = webAll; };
       in
       {
         options.web = {
@@ -344,7 +361,7 @@ with builtins; let
               }
             '';
             description = ''
-              Apps `web-dev`, `web-ports` and `web-stop` know about. Leave empty
+              Apps `web-dev`, `web-all`, `web-ports` and `web-stop` know about. Leave empty
               to discover them from `pnpm-workspace.yaml`.
             '';
           };

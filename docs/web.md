@@ -108,3 +108,5 @@ Playwright suite reuses it and tests the previous build.
 `COREPACK_ENABLE_STRICT=0` and (for pnpm)
 `NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false` are exported so the shell
 cannot silently fetch a manager other than the one Nix provides.
+
+Run `web-all` to install the workspace once and start every configured app in its own Zellij pane. Press Ctrl+Q to stop the session and all its servers. Ctrl+C also quits from normal mode. The session owns only the processes that it started.
