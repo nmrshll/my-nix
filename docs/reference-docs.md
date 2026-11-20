@@ -27,14 +27,23 @@ Adding a `discovery` block enables candidate discovery. For a
 scoped to the origin's host and URL path. To discover tracked Markdown files
 in the checkout, use `discovery = { type = "checkout"; path = "docs"; };`.
 
-- `refs discover [name]` lists new, approved, and missing candidates.
+- `refs discover [name]` opens a keyboard review of new, approved, rejected,
+  and missing pages. It lists those states when piped or run with `--plain`.
 - `refs sync [name]` refreshes the configured entry pages and approved docs.
 - Omitting the reference name selects all configured references.
 
-Approve individual pages in `reference-docs/<name>.json` at the consuming
-repository root. The file maps origin names to arrays of URLs or checkout
-paths. For example, `{"docs":["https://example.org/docs/quickstart"]}`. Commit
-the approval files and ignore the generated `.cache/reference-docs/` directory.
+Use up and down to navigate, left and right to collapse or expand groups, and
+`/` to filter by path or status. Press `a` to approve, `r` to reject, or `u`
+to reset a page to new. These keys also work on a group and apply to its current
+pages, including pages hidden by the filter. Press Enter to review the changes,
+then `y` to save and sync the changed references. Press `q` to discard edits.
+
+Decisions live in `reference-docs/<name>.json` at the consuming repository root.
+Each origin can record both decisions, for example
+`{"docs":{"approved":["docs/quickstart.md"],"rejected":["docs/legacy.md"]}}`.
+Existing arrays such as `{"docs":["docs/quickstart.md"]}` still load as approvals.
+Commit the decision files and ignore the generated `.cache/reference-docs/`
+directory.
 
 Each reference gets an `index.md` and Markdown pages with their sources and
 fetch times or Git commits. A failed page refresh keeps the previous copy
