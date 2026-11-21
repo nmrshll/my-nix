@@ -37,6 +37,12 @@ let
         description = "Reference repositories and the origins of their documentation.";
       };
 
+      options.referenceDocs.decisionsDirectory = mkOption {
+        default = "reference-docs";
+        type = types.str;
+        description = "Directory for saved decisions, relative to the consuming repository.";
+      };
+
       config.perSystem = { pkgs, ... }:
         let
           references = pkgs.writeText "reference-repos.json" (builtins.toJSON config.referenceRepos);
@@ -49,7 +55,8 @@ let
             runtimeInputs = [ pkgs.git ];
             text = ''
               export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
-              exec ${python}/bin/python3 ${./reference-docs.py} ${references} "$@"
+              exec ${python}/bin/python3 ${./reference-docs.py} ${references} \
+                --decisions-directory ${lib.escapeShellArg config.referenceDocs.decisionsDirectory} "$@"
             '';
           };
         in

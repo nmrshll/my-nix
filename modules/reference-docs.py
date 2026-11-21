@@ -151,12 +151,12 @@ def page_filename(source):
     return f"{slug}-{digest}.md"
 
 
-def decisions_path(root, name):
-    return root / "reference-docs" / f"{name}.json"
+def decisions_path(directory, name):
+    return directory / f"{name}.json"
 
 
-def load_decisions(root, name, origins):
-    path = decisions_path(root, name)
+def load_decisions(directory, name, origins):
+    path = decisions_path(directory, name)
     if not path.exists():
         return {}
     result = json.loads(path.read_text(encoding="utf-8"))
@@ -190,14 +190,14 @@ def lock_decisions(root):
         yield
 
 
-def save_decisions(root, originals, updated, references):
+def save_decisions(root, directory, originals, updated, references):
     changed = [name for name in originals if originals[name] != updated[name]]
     if not changed:
         return []
     with lock_decisions(root):
         for name in changed:
-            if load_decisions(root, name, references[name]["origins"]) != originals[name]:
-                raise ValueError(f"{decisions_path(root, name)} changed during review. Run discovery again.")
+            if load_decisions(directory, name, references[name]["origins"]) != originals[name]:
+                raise ValueError(f"{decisions_path(directory, name)} changed during review. Run discovery again.")
         for name in changed:
             serialized = {
                 origin: {
@@ -206,7 +206,7 @@ def save_decisions(root, originals, updated, references):
                 }
                 for origin, pages in updated[name].items()
             }
-            atomic_write(decisions_path(root, name), json.dumps(serialized, indent=2, sort_keys=True) + "\n")
+            atomic_write(decisions_path(directory, name), json.dumps(serialized, indent=2, sort_keys=True) + "\n")
     return changed
 
 
@@ -490,14 +490,14 @@ def review(screen, trees, originals):
                 node.decide(decisions, status)
 
 
-def sync_selected(root, references, names):
+def sync_selected(root, directory, references, names):
     failed = False
     for name in names:
         print(name, flush=True)
         try:
             origins = references[name]["origins"]
             with lock_decisions(root):
-                failed |= sync_reference(root, name, origins, load_decisions(root, name, origins))
+                failed |= sync_reference(root, name, origins, load_decisions(directory, name, origins))
         except (OSError, ValueError) as error:
             print(f"{name}: {error}", file=sys.stderr)
             failed = True
@@ -509,12 +509,15 @@ def main():
     parser = argparse.ArgumentParser(prog="refs")
     parser.add_argument("action", choices=["discover", "sync"])
     parser.add_argument("reference", nargs="?", choices=sorted(references), metavar="reference")
+    parser.add_argument("--decisions-directory", type=Path, default=Path("reference-docs"),
+                        help="directory for saved decisions, relative to the repository")
     parser.add_argument("--plain", action="store_true", help="print discovery results without keyboard review")
     args = parser.parse_args(sys.argv[2:])
     try:
         root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
     except ValueError as error:
         parser.error(str(error))
+    directory = root / args.decisions_directory
     plain = args.plain or not (sys.stdin.isatty() and sys.stdout.isatty())
     failed = False
     decisions = {}
@@ -526,7 +529,7 @@ def main():
             for identifier in (name, *origins):
                 if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]*", identifier):
                     raise ValueError(f"invalid reference or origin name: {identifier}")
-            decisions[name] = load_decisions(root, name, origins)
+            decisions[name] = load_decisions(directory, name, origins)
             if args.action == "discover":
                 print(name, flush=True)
                 tree, discovery_failed = discover_reference(root, name, origins, decisions[name], plain)
@@ -536,13 +539,13 @@ def main():
             print(f"{name}: {error}", file=sys.stderr)
             failed = True
     if args.action == "sync":
-        failed |= sync_selected(root, references, decisions)
+        failed |= sync_selected(root, directory, references, decisions)
     elif not plain and any(tree.children for tree in trees):
         try:
             updated = curses.wrapper(review, trees, decisions)
             if updated is not None:
-                changed = save_decisions(root, decisions, updated, references)
-                failed |= sync_selected(root, references, changed)
+                changed = save_decisions(root, directory, decisions, updated, references)
+                failed |= sync_selected(root, directory, references, changed)
         except KeyboardInterrupt:
             return 130
         except (OSError, ValueError, curses.error) as error:

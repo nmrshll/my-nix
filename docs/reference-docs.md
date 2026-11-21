@@ -38,7 +38,9 @@ to reset a page to new. These keys also work on a group and apply to its current
 pages, including pages hidden by the filter. Press Enter to review the changes,
 then `y` to save and sync the changed references. Press `q` to discard edits.
 
-Decisions live in `reference-docs/<name>.json` at the consuming repository root.
+By default, decisions live in `reference-docs/<name>.json` at the consuming
+repository root. Set `referenceDocs.decisionsDirectory = "docs/reference-docs";`
+to store them elsewhere in that repository.
 Each origin can record both decisions, for example
 `{"docs":{"approved":["docs/quickstart.md"],"rejected":["docs/legacy.md"]}}`.
 Existing arrays such as `{"docs":["docs/quickstart.md"]}` still load as approvals.
