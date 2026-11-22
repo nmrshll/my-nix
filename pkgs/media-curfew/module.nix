@@ -4,7 +4,7 @@
       if !pkgs.stdenv.hostPlatform.isDarwin then null else
       pkgs.swiftPackages.stdenv.mkDerivation {
         pname = "media-curfew";
-        version = "2";
+        version = "3";
         src = ./.;
         nativeBuildInputs = [ pkgs.swiftPackages.swift ];
         buildPhase = ''
@@ -28,7 +28,7 @@
           runHook postInstall
         '';
         meta = {
-          description = "Nighttime curfews for Preview, Quick Look, mpv and VLC";
+          description = "Nighttime app limits with background-preserving ChatGPT hiding";
           platforms = pkgs.lib.platforms.darwin;
           mainProgram = "media-curfew";
         };

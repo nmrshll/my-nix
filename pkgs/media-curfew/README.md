@@ -2,6 +2,9 @@
 
 Native macOS agent that closes Preview and Quick Look from **20:00 to 05:00**,
 and mpv and VLC from **22:00 to 05:00**, every day in the current local time zone.
+ChatGPT is hidden from **22:20 to 05:00** while its process stays running.
+Reactivating or reopening ChatGPT hides it again through the same launch,
+activation and timer checks. The agent does not send ChatGPT termination signals.
 Start times are inclusive and 05:00 is exclusive. Preview includes PDFs and
 Quick Look includes all file types shown through Finder’s Space-bar preview. The policy is in
 `Policy.swift`; the Nix package is exposed as `pkgs.own.media-curfew`.
@@ -44,6 +47,19 @@ nix build --impure --no-write-lock-file \
 ```
 
 The check phase exhausts every minute of the day in three time zones, checks the
-London DST transitions, both curfew schedules and executable/bundle matching, and starts isolated dummy player
+London DST transitions, all three schedules and executable/bundle matching, and starts isolated dummy player
 processes to verify enumeration, identity validation, SIGTERM and SIGKILL. It does
 not change the clock or stop actual media players.
+
+ChatGPT matching uses the exact executable name `ChatGPT` or the standalone app
+bundle ID `com.openai.chat`. The installed ChatGPT app also uses
+`com.openai.codex`, so that shared bundle ID alone is not sufficient. Tests verify
+that a ChatGPT process is excluded from enumeration for termination. Hiding keeps
+the app alive; background work remains subject to the app’s own behavior and
+macOS sleep settings. The curfew releases at 05:00 without automatically bringing
+ChatGPT back to the foreground.
+
+A disposable LaunchServices GUI fixture verified that hiding leaves its process
+alive and a background timer progressing. `NSRunningApplication.hide()` returned
+false even though the app became hidden on the next event-loop pass, so notice
+display follows the hide request rather than that synchronous return value.

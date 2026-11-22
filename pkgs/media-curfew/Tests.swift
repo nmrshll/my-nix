@@ -21,6 +21,8 @@ struct CurfewTests {
                 precondition(curfew.isBlocked(at: date, calendar: calendar) == (minute >= 1320 || minute < 300))
                 precondition(MediaGroup.previews.curfew.isBlocked(at: date, calendar: calendar)
                              == (minute >= 1200 || minute < 300))
+                precondition(MediaGroup.chatgpt.curfew.isBlocked(at: date, calendar: calendar)
+                             == (minute >= 1340 || minute < 300))
             }
         }
         var london = Calendar(identifier: .gregorian)
@@ -54,6 +56,10 @@ struct CurfewTests {
             precondition(MediaGroup.matching(executable: "/tmp/\(name)") == nil)
         }
         precondition(MediaGroup.matching(executable: "/tmp/mpv") == .players)
+        precondition(MediaGroup.matching(executable: "/Applications/ChatGPT.app/Contents/MacOS/ChatGPT",
+                                        bundleID: "com.openai.codex") == .chatgpt)
+        precondition(MediaGroup.matching(executable: "/tmp/renamed", bundleID: "com.openai.chat") == .chatgpt)
+        precondition(MediaGroup.matching(executable: "/tmp/Codex", bundleID: "com.openai.codex") == nil)
         precondition(PlayerProcess.inspect(getpid()) == nil)
         precondition(PlayerProcess.inspect(0) == nil)
         precondition(PlayerProcess.inspect(1) == nil)
@@ -63,7 +69,7 @@ struct CurfewTests {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        for name in ["mpv", "Preview", "QuickLookUIService", "QuickLookUIHelper"] {
+        for name in ["mpv", "Preview", "QuickLookUIService", "QuickLookUIHelper", "ChatGPT"] {
             let binary = dir.appendingPathComponent(name)
             try FileManager.default.copyItem(atPath: CommandLine.arguments[0], toPath: binary.path)
             for ignoresTerm in [false, true] {
@@ -75,6 +81,12 @@ struct CurfewTests {
                 try child.run()
                 defer { if child.isRunning { kill(child.processIdentifier, SIGKILL); child.waitUntilExit() } }
                 precondition(String(data: output.fileHandleForReading.availableData, encoding: .utf8) == "ready\n")
+                if name == "ChatGPT" {
+                    precondition(PlayerProcess.inspect(child.processIdentifier) == nil)
+                    precondition(!PlayerProcess.all().contains { $0.pid == child.processIdentifier })
+                    precondition(child.isRunning)
+                    continue
+                }
                 let target = PlayerProcess.inspect(child.processIdentifier)!
                 precondition(target.group == (name == "mpv" ? .players : .previews))
                 precondition(target.isStillRunning)

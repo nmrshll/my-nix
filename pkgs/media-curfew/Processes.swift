@@ -17,7 +17,10 @@ struct PlayerProcess: Hashable {
         var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
         let executable = String(cString: path)
-        guard let group = MediaGroup.matching(executable: executable, bundleID: bundleID) else { return nil }
+        // ChatGPT is hidden through NSRunningApplication and must never enter
+        // the process-termination path.
+        guard let group = MediaGroup.matching(executable: executable, bundleID: bundleID),
+              group != .chatgpt else { return nil }
         return PlayerProcess(pid: pid, startedSeconds: info.pbi_start_tvsec,
                              startedMicroseconds: info.pbi_start_tvusec, executable: executable, group: group)
     }
