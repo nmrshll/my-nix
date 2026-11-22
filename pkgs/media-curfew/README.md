@@ -1,7 +1,9 @@
 # Media Curfew
 
-Native macOS agent that closes mpv and VLC every day from **22:00 inclusive to
-05:00 exclusive**, using the current local time zone. The policy is in
+Native macOS agent that closes Preview and Quick Look from **20:00 to 05:00**,
+and mpv and VLC from **22:00 to 05:00**, every day in the current local time zone.
+Start times are inclusive and 05:00 is exclusive. Preview includes PDFs and
+Quick Look includes all file types shown through Finder’s Space-bar preview. The policy is in
 `Policy.swift`; the Nix package is exposed as `pkgs.own.media-curfew`.
 
 The AppKit notice has one action, **Back to other apps**. It dismisses the notice
@@ -9,12 +11,17 @@ without changing enforcement. There is no snooze, extra time, unlock or quit
 control. The program requires neither Accessibility nor Screen Recording access.
 
 Launch and activation notifications trigger immediate checks. A one-second timer
-also catches existing playback at 22:00 and terminal/audio-only processes. Wake
+also catches already-open previews at 20:00, existing playback at 22:00 and
+terminal/audio-only processes. Wake
 and session activation trigger checks; every check reads wall time again, so DST
 and time-zone changes follow the Mac's current clock. An activity assertion stops
 App Nap from delaying checks while still allowing the computer to sleep.
 
-Targets match `io.mpv` / `org.videolan.vlc` bundle IDs or exact executable names
+Preview matches `com.apple.Preview` or the exact `Preview` executable. Quick Look
+matches `com.apple.quicklook.QuickLookUIService` / `com.apple.quicklook.ui.helper`
+or the exact `QuickLookUIService` / `QuickLookUIHelper` executables.
+
+Video players match `io.mpv` / `org.videolan.vlc` bundle IDs or exact executable names
 `mpv`, `mpv-unwrapped`, `vlc` (case insensitive), including Nix's dot-prefixed
 `-wrapped` executables. Only processes owned by the agent's user are stopped.
 The agent sends SIGTERM first, allowing normal player shutdown and mpv resume
@@ -37,6 +44,6 @@ nix build --impure --no-write-lock-file \
 ```
 
 The check phase exhausts every minute of the day in three time zones, checks the
-London DST transitions and executable matching, and starts isolated dummy player
+London DST transitions, both curfew schedules and executable/bundle matching, and starts isolated dummy player
 processes to verify enumeration, identity validation, SIGTERM and SIGKILL. It does
 not change the clock or stop actual media players.

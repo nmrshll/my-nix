@@ -19,6 +19,8 @@ struct CurfewTests {
                 let date = calendar.date(from: DateComponents(year: 2026, month: 10, day: 16,
                                                                hour: minute / 60, minute: minute % 60))!
                 precondition(curfew.isBlocked(at: date, calendar: calendar) == (minute >= 1320 || minute < 300))
+                precondition(MediaGroup.previews.curfew.isBlocked(at: date, calendar: calendar)
+                             == (minute >= 1200 || minute < 300))
             }
         }
         var london = Calendar(identifier: .gregorian)
@@ -40,6 +42,18 @@ struct CurfewTests {
         }
         precondition(Curfew.isPlayer(executable: "/tmp/renamed", bundleID: "io.mpv"))
         precondition(Curfew.isPlayer(executable: "/tmp/renamed", bundleID: "org.videolan.vlc"))
+        for name in ["Preview", "QuickLookUIService", "QuickLookUIHelper"] {
+            precondition(MediaGroup.matching(executable: "/tmp/\(name)") == .previews)
+        }
+        for bundleID in ["com.apple.Preview", "com.apple.quicklook.QuickLookUIService",
+                         "com.apple.quicklook.ui.helper"] {
+            precondition(MediaGroup.matching(executable: "/tmp/renamed", bundleID: bundleID) == .previews)
+        }
+        for name in ["Finder", "quicklookd", "QuickLookSatellite", "QLPreviewGenerationExtension",
+                     "com.apple.quicklook.ThumbnailsAgent", "Preview-helper"] {
+            precondition(MediaGroup.matching(executable: "/tmp/\(name)") == nil)
+        }
+        precondition(MediaGroup.matching(executable: "/tmp/mpv") == .players)
         precondition(PlayerProcess.inspect(getpid()) == nil)
         precondition(PlayerProcess.inspect(0) == nil)
         precondition(PlayerProcess.inspect(1) == nil)
@@ -49,36 +63,39 @@ struct CurfewTests {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        let binary = dir.appendingPathComponent("mpv")
-        try FileManager.default.copyItem(atPath: CommandLine.arguments[0], toPath: binary.path)
-        for ignoresTerm in [false, true] {
-            let child = Process()
-            child.executableURL = binary
-            child.arguments = ignoresTerm ? ["--fixture", "--ignore-term"] : ["--fixture"]
-            let output = Pipe()
-            child.standardOutput = output
-            try child.run()
-            defer { if child.isRunning { kill(child.processIdentifier, SIGKILL); child.waitUntilExit() } }
-            precondition(String(data: output.fileHandleForReading.availableData, encoding: .utf8) == "ready\n")
-            let target = PlayerProcess.inspect(child.processIdentifier)!
-            precondition(target.isStillRunning)
-            precondition(PlayerProcess.all().contains(target))
-            let wrongIdentity = PlayerProcess(pid: target.pid, startedSeconds: target.startedSeconds + 1,
-                                              startedMicroseconds: target.startedMicroseconds,
-                                              executable: target.executable)
-            precondition(!wrongIdentity.isStillRunning)
-            let stopper = PlayerStopper()
-            precondition(!stopper.stop([wrongIdentity], now: 0))
-            precondition(stopper.stop([target], now: 0))
-            if ignoresTerm {
-                precondition(!stopper.stop([target], now: 1))
+        for name in ["mpv", "Preview", "QuickLookUIService", "QuickLookUIHelper"] {
+            let binary = dir.appendingPathComponent(name)
+            try FileManager.default.copyItem(atPath: CommandLine.arguments[0], toPath: binary.path)
+            for ignoresTerm in [false, true] {
+                let child = Process()
+                child.executableURL = binary
+                child.arguments = ignoresTerm ? ["--fixture", "--ignore-term"] : ["--fixture"]
+                let output = Pipe()
+                child.standardOutput = output
+                try child.run()
+                defer { if child.isRunning { kill(child.processIdentifier, SIGKILL); child.waitUntilExit() } }
+                precondition(String(data: output.fileHandleForReading.availableData, encoding: .utf8) == "ready\n")
+                let target = PlayerProcess.inspect(child.processIdentifier)!
+                precondition(target.group == (name == "mpv" ? .players : .previews))
                 precondition(target.isStillRunning)
-                precondition(!stopper.stop([target], now: 2))
+                precondition(PlayerProcess.all().contains(target))
+                let wrongIdentity = PlayerProcess(pid: target.pid, startedSeconds: target.startedSeconds + 1,
+                                                  startedMicroseconds: target.startedMicroseconds,
+                                                  executable: target.executable, group: target.group)
+                precondition(!wrongIdentity.isStillRunning)
+                let stopper = PlayerStopper()
+                precondition(!stopper.stop([wrongIdentity], now: 0))
+                precondition(stopper.stop([target], now: 0))
+                if ignoresTerm {
+                    precondition(!stopper.stop([target], now: 1))
+                    precondition(target.isStillRunning)
+                    precondition(!stopper.stop([target], now: 2))
+                }
+                child.waitUntilExit()
+                precondition(child.terminationReason == .uncaughtSignal)
+                precondition(child.terminationStatus == (ignoresTerm ? SIGKILL : SIGTERM))
+                precondition(!target.isStillRunning)
             }
-            child.waitUntilExit()
-            precondition(child.terminationReason == .uncaughtSignal)
-            precondition(child.terminationStatus == (ignoresTerm ? SIGKILL : SIGTERM))
-            precondition(!target.isStillRunning)
         }
         print("Passed: schedule boundaries, time zones, DST, player matching, process identity, graceful stop and escalation")
     }

@@ -5,14 +5,15 @@ import AppKit
 final class BlockNotice: NSObject {
     private var alert: NSAlert?
 
-    func show(until end: String) {
+    func show(message: String) {
         if let alert = alert {
+            alert.informativeText = message
             alert.window.orderFrontRegardless()
             return
         }
         let alert = NSAlert()
-        alert.messageText = "Media players are blocked"
-        alert.informativeText = "mpv and VLC are unavailable until \(end)."
+        alert.messageText = "Nighttime media limit"
+        alert.informativeText = message
         alert.alertStyle = .informational
         alert.showsSuppressionButton = false
         alert.showsHelp = false
@@ -37,7 +38,6 @@ final class BlockNotice: NSObject {
 }
 
 final class CurfewAgent: NSObject, NSApplicationDelegate {
-    private let curfew = Curfew()
     private let stopper = PlayerStopper()
     private let notice = BlockNotice()
     private var timer: Timer?
@@ -62,18 +62,21 @@ final class CurfewAgent: NSObject, NSApplicationDelegate {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        NSLog("Media Curfew: active, 22:00–05:00 local time")
+        NSLog("Media Curfew: active, Preview/Quick Look 20:00–05:00; mpv/VLC 22:00–05:00 local time")
         check()
     }
 
     private func check() {
-        guard curfew.isBlocked(at: Date()) else {
+        let now = Date()
+        let groups = MediaGroup.allCases.filter { $0.curfew.isBlocked(at: now) }
+        guard !groups.isEmpty else {
             stopper.reset()
             notice.dismiss()
             return
         }
-        if stopper.stop(PlayerProcess.all()) {
-            notice.show(until: curfew.endLabel)
+        let processes = PlayerProcess.all().filter { groups.contains($0.group) }
+        if stopper.stop(processes) {
+            notice.show(message: groups.map { $0.notice }.joined(separator: "\n"))
         }
     }
 }

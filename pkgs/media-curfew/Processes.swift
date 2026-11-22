@@ -6,6 +6,7 @@ struct PlayerProcess: Hashable {
     let startedSeconds: UInt64
     let startedMicroseconds: UInt64
     let executable: String
+    var group: MediaGroup = .players
 
     static func inspect(_ pid: pid_t, bundleID: String? = nil) -> PlayerProcess? {
         guard pid > 1, pid != getpid() else { return nil }
@@ -16,9 +17,9 @@ struct PlayerProcess: Hashable {
         var path = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
         guard proc_pidpath(pid, &path, UInt32(path.count)) > 0 else { return nil }
         let executable = String(cString: path)
-        guard Curfew.isPlayer(executable: executable, bundleID: bundleID) else { return nil }
+        guard let group = MediaGroup.matching(executable: executable, bundleID: bundleID) else { return nil }
         return PlayerProcess(pid: pid, startedSeconds: info.pbi_start_tvsec,
-                             startedMicroseconds: info.pbi_start_tvusec, executable: executable)
+                             startedMicroseconds: info.pbi_start_tvusec, executable: executable, group: group)
     }
 
     static func all() -> [PlayerProcess] {

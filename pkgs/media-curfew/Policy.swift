@@ -1,5 +1,27 @@
 import Foundation
 
+enum MediaGroup: CaseIterable, Hashable {
+    case players, previews
+
+    var curfew: Curfew { Curfew(startHour: self == .previews ? 20 : 22) }
+    var notice: String {
+        let apps = self == .previews ? "Preview and Quick Look" : "mpv and VLC"
+        return "\(apps) are unavailable until \(curfew.endLabel)."
+    }
+
+    static func matching(executable: String, bundleID: String? = nil) -> MediaGroup? {
+        if ["com.apple.Preview", "com.apple.quicklook.QuickLookUIService",
+            "com.apple.quicklook.ui.helper"].contains(bundleID ?? "") {
+            return .previews
+        }
+        let name = URL(fileURLWithPath: executable).lastPathComponent
+        if ["Preview", "QuickLookUIService", "QuickLookUIHelper"].contains(name) {
+            return .previews
+        }
+        return Curfew.isPlayer(executable: executable, bundleID: bundleID) ? .players : nil
+    }
+}
+
 struct Curfew {
     let startHour: Int
     let endHour: Int
