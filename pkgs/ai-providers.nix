@@ -11,6 +11,11 @@ with builtins; {
       if system == "aarch64-darwin" then pkgs.callPackage ./gen-ai/ollama.nix { }
       else null;
 
+    # The official DMG preserves Handy's Developer ID signature for macOS privacy grants.
+    ownPkgs.handy-desktop-seed = {}:
+      if system == "aarch64-darwin" then pkgs.callPackage ./gen-ai/handy-desktop-seed.nix { }
+      else null;
+
     # Cactus engine: on-device inference (LLM/VLM/ASR), CQ quantization and the
     # OpenAI-compatible `cactus serve`. Upstream split the product in 3.x:
     # `cactus-compute` 3+ is the Needle/Whistle/Mirage package (see
