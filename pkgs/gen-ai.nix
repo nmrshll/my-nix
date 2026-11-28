@@ -41,6 +41,10 @@
       ownPkgs.orca = {}:
         if system != "aarch64-darwin" then null
         else pkgs.callPackage ./gen-ai/orca.nix { };
+      # nixpkgs' bb is the AAlib demo.
+      ownPkgs.bb-desktop = {}:
+        if system != "aarch64-darwin" then null
+        else pkgs.callPackage ./gen-ai/bb-desktop.nix { };
       ownPkgs.pi-coding-agent = {}:
         import ./gen-ai/pi-coding-agent.nix { inherit pkgs l lib system; };
       ownPkgs.zed-delta = {}:
