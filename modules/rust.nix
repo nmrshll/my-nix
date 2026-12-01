@@ -8,6 +8,7 @@ with builtins; let
     };
     perSystem = { pkgs, config, l, lib, bash, ... }:
       with builtins; let
+        isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
         bin = mapAttrs (n: pkg: "${pkg}/bin/${n}") (scripts // { /* inherit (pkgs); */ });
 
         defaultRust = pkgs.rust-bin.stable.latest.default.override {
@@ -119,8 +120,7 @@ with builtins; let
         };
 
         inherit (bash) wd;
-        scripts = mapAttrs pkgs.writeShellScriptBin {
-          disable-gatekeeper = ''xattr -d com.apple.quarantine "${wd}/target/debug/"* '';
+        scripts = mapAttrs pkgs.writeShellScriptBin ({
           fix-fmt = ''
             cargo fmt --all --
             cargo clippy --fix
@@ -161,7 +161,38 @@ with builtins; let
           workspace-members = ''cargo metadata --format-version=1 | jq -r '.workspace_members[] | split("#")[0] | split("/")[-1]' '';
 
           pcheck = ''cargo check -p "''${@:-$CURRENT_PKG}" '';
-        };
+        } // lib.optionalAttrs isDarwin {
+          disable-gatekeeper = ''
+            if [ "$#" -gt 1 ]; then
+              printf '%s\n' "Usage: disable-gatekeeper [debug-directory]" >&2
+              exit 2
+            fi
+
+            if [ "$#" -eq 1 ]; then
+              base_dir="$PWD"
+              debug_dir="$1"
+            else
+              { base_dir="${wd}"; } 2>/dev/null || base_dir="$PWD"
+              debug_dir="''${CARGO_TARGET_DIR:-''${CARGO_BUILD_TARGET_DIR:-target}}/debug"
+            fi
+
+            case "$debug_dir" in
+              /*) ;;
+              *) debug_dir="$base_dir/$debug_dir" ;;
+            esac
+            [ -d "$debug_dir" ] || exit 0
+            if /usr/bin/xattr -r -s -d com.apple.quarantine "$debug_dir" 2>/dev/null; then
+              exit 0
+            fi
+
+            # A recursive delete also attempts read-only files without the attribute.
+            # Report leftovers and any errors reading the directory.
+            attributes=$(/usr/bin/xattr -r -s "$debug_dir") || exit 1
+            if printf '%s\n' "$attributes" | /usr/bin/grep -E '(^|: )com\.apple\.quarantine$' >&2; then
+              exit 1
+            fi
+          '';
+        });
 
         env = {
           RUST_BACKTRACE = "full";
@@ -212,7 +243,11 @@ with builtins; let
           # (e.g. `myDevShell.env.RUST_BACKTRACE = 1`) wins, since mkDefault
           # loses to a plain definition instead of conflicting with it.
           myDevShell.env = lib.mapAttrs (_: lib.mkDefault) env;
-          myDevShell.shellHooks = lib.optionalAttrs useKache {
+          myDevShell.shellHooks = lib.optionalAttrs isDarwin {
+            rust-debug-quarantine = ''
+              ${bin.disable-gatekeeper} || printf '%s\n' 'Rust debug quarantine cleanup failed.' >&2
+            '';
+          } // lib.optionalAttrs useKache {
             kache = ''
               export KACHE_CACHE_DIR="''${KACHE_CACHE_DIR:-$HOME/.cache/kache}"
               export PATH="${kache}/shims:$PATH"

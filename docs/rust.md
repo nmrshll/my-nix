@@ -24,3 +24,17 @@ Use `KACHE_BLAZE=0 cargo build` to build with Cargo while retaining Kache.
 Use `kache doctor` to inspect the setup and `kache stats` to inspect cache
 activity. Kache's budget applies to its artifact store. Large worktrees can
 still use additional disk space for active targets and Blaze's cache.
+
+## Debug files on macOS
+
+The Rust module runs `disable-gatekeeper` on dev-shell entry, including
+direnv activation and reload. It recursively removes only the
+`com.apple.quarantine` attribute under the workspace's `target/debug`.
+It uses `CARGO_TARGET_DIR` or `CARGO_BUILD_TARGET_DIR` when set, skips a
+debug directory that has yet to be built, and operates on symlinks
+themselves.
+
+Run `disable-gatekeeper` again after a build to handle newly created
+files. For a target-triple build or a custom path, pass the debug
+directory explicitly, for example
+`disable-gatekeeper target/aarch64-apple-darwin/debug`.
