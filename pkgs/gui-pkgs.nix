@@ -1,6 +1,11 @@
 {
   config.perSystem = { pkgs, l, inputs', ... }: {
 
+    ownPkgs.blender = {}:
+      if pkgs.stdenv.hostPlatform.system == "aarch64-darwin"
+      then pkgs.callPackage ./blender/package.nix { }
+      else null;
+
     ownPkgs.anytype = {}:
       let
         versions."0.54.37-alpha".sha256 = "1ggjj7fc2qivlx0ywsxasnp8qf3ciqfk6bp3iicirl2ski3jqp95";
