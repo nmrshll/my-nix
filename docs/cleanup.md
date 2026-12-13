@@ -32,3 +32,13 @@ When mkspace invokes repository apps, it passes the names of the machine-wide
 actions in `MKSPACE_GLOBAL_CLEANUPS` separated by colons. A matching action
 defers to mkspace. Other actions still run, including local cleanup and
 actions for tools missing from the machine-wide registry.
+
+## Python
+
+Import `inputs.my-nix.flakeModules.python` alongside the essentials to add
+Python 3, pip and uv to a repository's development shell. Its cleanup app
+runs `pip cache purge` and `uv cache clean` unless mkspace handles those
+names. Both use the tools' configured cache directories. Local virtual
+environments are left in place, but uv environments using symlink link mode
+can lose their backing files. Run `bash tests/python-cleanup.sh` to test
+against isolated cache directories.

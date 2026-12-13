@@ -2,6 +2,23 @@
 # Optional per-language editor config. Import only what you use, e.g.:
 #   imports = [ inputs.my-nix.flakeModules.noir ];
 with builtins; let
+  # Opt in per repository, independently of the user's global Python profile.
+  flakeModules.python = { ... }: {
+    perSystem = { pkgs, ... }: {
+      myDevShell.buildInputs = [ pkgs.python3 pkgs.python3Packages.pip pkgs.uv ];
+      myDevShell.cleanups = {
+        pip = {
+          sharedCache = "pip";
+          script = "${pkgs.python3Packages.pip}/bin/pip cache purge";
+        };
+        uv = {
+          sharedCache = "uv";
+          script = "${pkgs.uv}/bin/uv cache clean";
+        };
+      };
+    };
+  };
+
   flakeModules.noir = { ... }: {
     perSystem = { pkgs, config, lib, bash, ... }:
       with builtins; let
