@@ -1,36 +1,77 @@
-# Git hooks in the DevShell
+# Composable Git hooks
 
-By default `myDevShell.git.hooks.path` is `null`. The shell leaves Git
-settings alone. Git normally uses its own hooks directory, which you can
-inspect with `git rev-parse --git-path hooks`. Leave `core.hooksPath` unset
-for that behavior. Git treats a literal `$GIT_DIR` in this setting as a
-directory name. The shell never searches for `.githooks`.
+Declare actions under `perSystem.myDevShell.git.hooks.<event>.<name>`.
+The DevShell merges contributions from imported modules and the project.
+Enter `nix develop` in a trusted checkout to activate the result. With
+no actions declared, shell entry leaves Git alone.
 
-## Run tracked hooks directly
-
-In a trusted project, commit executable hooks and opt in under `perSystem`.
+For example, a module can contribute a required check.
 
 ```nix
-myDevShell.git.hooks.path = ".config/git/hooks";
+{ pkgs, ... }: {
+  myDevShell.git.hooks.pre-commit.check-source = {
+    order = 100;
+    runtimeInputs = [ pkgs.python3 ];
+    script = "python3 scripts/check-source.py";
+  };
+}
 ```
 
-Enter `nix develop` from the checkout root or allow its direnv environment.
-The DevShell sets the local `core.hooksPath` once. This happens before
-named shell hooks, including when a project uses `lib.mkForce` on
-`myDevShell.shellHooks`. No hook files are copied. The setting persists
-after the shell exits. Git runs the current checkout's files, so review
-changes to these executables before using a new revision.
+A project can add a second action and change the order of the first
+with the usual Nix priorities.
 
-A missing directory or one without executable hooks is a no-op.
-Activation rejects symlinks, untracked executables, a different configured
-hook path and custom hooks that would be hidden. Resolve conflicts before
-running the setup again. Projects whose hooks already perform the matching
-Git LFS operations may set `myDevShell.git.hooks.handlesLfs = true` to
-allow the corresponding stock Git LFS hooks to be superseded.
+```nix
+{ lib, pkgs, ... }: {
+  myDevShell.git.hooks.pre-commit = {
+    check-source.order = lib.mkForce 200;
+    whitespace = {
+      runtimeInputs = [ pkgs.git ];
+      script = "git diff --cached --check";
+    };
+  };
+}
+```
 
-To return to native discovery, remove the opt-in and unset the prior
-project value with `git config --local --unset --fixed-value core.hooksPath .config/git/hooks`.
-Setting the option to `null` alone leaves existing local choices intact.
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `enable` | `true` | Set to false to omit an inherited action |
+| `order` | `500` | Lower runs first, ties break by action name |
+| `script` | Required | Bash program, run in its own process with strict mode |
+| `runtimeInputs` | `[]` | Packages prepended to this action's PATH |
+| `failOnError` | `true` | Stop immediately on failure. False reports the failure and continues |
 
-Run `bash tests/git-hooks.sh` to test the module in a disposable Git repo
-with the pinned Nix dependencies available locally.
+Each action receives Git's original arguments in `"$@"`. The runner
+replays stdin separately for pre-push, pre-receive, post-receive,
+post-rewrite and reference-transaction. Reserve interactive protocols
+such as proc-receive for a single action. Git decides whether an event
+can block an operation.
+
+## Git LFS
+
+Set `myDevShell.git.lfs.enable = true` to contribute the four standard
+Git LFS actions under the name `lfs`, at order 1000. Put required
+pre-push validations before 1000. They receive the same ref updates
+as Git LFS and must leave the upload to that final action. Keep any
+custom transfer agents available on PATH outside the shell.
+
+## Activation
+
+One relative symlink per event in Git's native hooks directory points
+through `../my-nix-hooks` to an immutable Nix bundle. That link in the
+common Git directory is an indirect GC root. Hooks work outside the shell.
+Linked worktrees share the last activated bundle. Use relative project
+paths in scripts so they run against the active checkout. Re-enter the
+shell after a declaration changes or run `setup-git-hooks` to reapply
+the current shell's bundle. Activation runs independently of overrides
+to `myDevShell.shellHooks`.
+
+Activation leaves `core.hooksPath` alone and rejects an incompatible
+path or a conflicting hook before installing anything. Unrelated native
+hooks stay active. When the LFS integration replaces stock Git LFS hooks,
+it saves them in `my-nix-lfs-backup` in the common Git directory.
+Disable actions and re-enter the shell before removing the final
+declaration to unlink the managed hooks and restore the originals.
+The installer only manages its own symlinks.
+
+Run `bash tests/git-hooks.sh` with the flake inputs cached to exercise
+merging, activation, failure handling, stdin replay, updates and removal.

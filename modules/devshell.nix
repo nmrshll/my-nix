@@ -4,28 +4,13 @@ with builtins; let
     # Deduplicate the exported module without colliding with the file that exports it.
     key = builtins.unsafeDiscardStringContext "${toString ./devshell.nix}#devShell";
     perSystem = { lib, pkgs, config, ... }: {
+      imports = [ ../git-hooks ];
       options = {
         myDevShell = {
           buildInputs = lib.mkOption {
             type = lib.types.listOf lib.types.package;
             default = (attrValues config.packages);
             description = "Packages to add to the dev shell environment.";
-          };
-          git.hooks = {
-            path = lib.mkOption {
-              type = lib.types.nullOr lib.types.str;
-              default = null;
-              example = ".config/git/hooks";
-              description = ''
-                Tracked hook directory relative to the repository root.
-                Null leaves Git's native hook discovery and existing settings alone.
-              '';
-            };
-            handlesLfs = lib.mkOption {
-              type = lib.types.bool;
-              default = false;
-              description = "Allow project hooks to take over matching stock Git LFS hooks.";
-            };
           };
           shellHooks = lib.mkOption {
             type = lib.types.lazyAttrsOf (lib.types.oneOf [ lib.types.lines lib.types.str ]);
@@ -105,15 +90,6 @@ with builtins; let
 
       config =
         let
-          hooks = config.myDevShell.git.hooks;
-          # Keep activation independent of consumers that replace shellHooks.
-          gitSetup = lib.optionalString (hooks.path != null) ''
-            if [ -e .git ]; then
-              PATH="${lib.makeBinPath ([ pkgs.git ] ++ lib.optional hooks.handlesLfs pkgs.git-lfs)}:$PATH" \
-                ${pkgs.python3}/bin/python3 ${./git-hooks.py} \
-                  ${lib.optionalString hooks.handlesLfs "--handles-lfs"} -- ${lib.escapeShellArg hooks.path} || return 1
-            fi
-          '';
           genCleanupCmd = item:
             if isString item then ''
               if [ -L "${item}" ]; then unlink "${item}"
@@ -153,7 +129,7 @@ with builtins; let
           devShells.default = (pkgs.mkShell.override config.myDevShell.overrides {
             env = mapAttrs (_: v: if (isBool v) then (if v then "true" else "false") else toString v) config.myDevShell.env;
             buildInputs = config.myDevShell.buildInputs ++ (attrValues scriptsPkgSet);
-            shellHook = gitSetup + concatStringsSep "\n" (attrValues config.myDevShell.shellHooks);
+            shellHook = config.myDevShell.git.activation + concatStringsSep "\n" (attrValues config.myDevShell.shellHooks);
           });
         }
         # "none": scrub every C-toolchain variable nix may have leaked in via
