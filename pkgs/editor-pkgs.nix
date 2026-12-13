@@ -1,6 +1,11 @@
 {
   config.perSystem = { pkgs, ... }: {
 
+    # The upstream app cannot read an API key from a SOPS file at launch.
+    ownPkgs.zed-with-sops = {}:
+      if !pkgs.stdenv.hostPlatform.isDarwin then null
+      else pkgs.callPackage ./zed-with-sops.nix { };
+
     ownPkgs.openspec = {}:
       let
         versions."0.16.0".sha256 = "eBZvgjjEzhoO1Gt4B3lsgOvJ98uGq7gaqdXQ40i0SqY=";
