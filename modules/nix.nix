@@ -25,7 +25,7 @@ with builtins; let
         config.myDevShell.buildInputs = attrValues scripts;
         config.myDevShell.cleanups.nix-result = {
           type = "script";
-          script = ''find . -maxdepth 1 -type l -name 'result*' -print0 | xargs -0 -n 1 unlink'';
+          script = ''find . -maxdepth 1 -type l -name 'result*' -exec unlink {} \;'';
         };
       };
   };

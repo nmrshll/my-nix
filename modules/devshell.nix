@@ -92,15 +92,28 @@ with builtins; let
               fi
             ''
             else if item.type == "script" || item.script != null then item.script
-            else if item.type == "symlink" then '' [ -L "${item.path}" ] && unlink "${item.path}" ''
-            else if item.type == "file" then '' [ -f "${item.path}" ] && rm -f "${item.path}" ''
-            else if item.type == "dir" then '' [ -d "${item.path}" ] && rm -rf "${item.path}" ''
+            else if item.type == "symlink" then '' if [ -L "${item.path}" ]; then unlink "${item.path}"; fi ''
+            else if item.type == "file" then '' if [ -f "${item.path}" ]; then rm -f "${item.path}"; fi ''
+            else if item.type == "dir" then '' if [ -d "${item.path}" ]; then rm -rf "${item.path}"; fi ''
             else "";
           scriptsPkgSet = mapAttrs pkgs.writeShellScriptBin config.myDevShell.scripts;
         in
         lib.mkMerge [
         {
-          myDevShell.scripts.cleanup = lib.concatMapStringsSep "\n" genCleanupCmd (attrValues config.myDevShell.cleanups);
+          myDevShell.scripts.cleanup = ''
+            status=0
+            ${lib.concatMapStringsSep "\n" (item: ''
+              (
+                :
+                ${genCleanupCmd item}
+              ) || status=1
+            '') (attrValues config.myDevShell.cleanups)}
+            exit "$status"
+          '';
+          apps.cleanup = lib.mkDefault {
+            type = "app";
+            program = "${scriptsPkgSet.cleanup}/bin/cleanup";
+          };
 
           devShells.default = (pkgs.mkShell.override config.myDevShell.overrides {
             env = mapAttrs (_: v: if (isBool v) then (if v then "true" else "false") else toString v) config.myDevShell.env;
