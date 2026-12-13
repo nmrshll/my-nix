@@ -79,6 +79,11 @@ let
     playwright-skips-download = env.PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD == "1";
 
     # The manager enum changes the generated commands.
+    pnpm-cache = system.myDevShell.cleanups.pnpm.sharedCache == "pnpm";
+    npm-cache = system.myDevShell.cleanups.npm.sharedCache == "npm";
+    npx-cache = system.myDevShell.cleanups.npx.sharedCache == "npx";
+    bun-cache = bunSystem.myDevShell.cleanups.bun.sharedCache == "bun";
+    bun-skips-pnpm-cache = !(bunSystem.myDevShell.cleanups ? pnpm);
     bun-uses-filter = lib.hasInfix "bun run --filter" bunCodegenScript;
     bun-drops-pnpm-env = !(bunSystem.myDevShell.env ? NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS);
     bun-script-exists = bunSystem.expose.packages ? web-dev;

@@ -19,6 +19,9 @@ with builtins; let
         craneLib = (part.config.flakeInputsOf.my-nix.crane.mkLib pkgs).overrideToolchain (p: rustToolchain);
 
         inherit (pkgs.own) kache blaze;
+        # Use the Cargo component alone, independent of the project toolchain.
+        gcCargo = if pkgs.stdenv.hostPlatform.system == "aarch64-darwin"
+          then pkgs.own.cargo-nightly else pkgs.rust-bin.nightly.latest.cargo;
         useKache = config.rust.kache.enable;
         useBlaze = config.rust.blaze.enable && blaze != null;
 
@@ -234,6 +237,24 @@ with builtins; let
           expose.packages = scripts // { customRust = defaultRust; };
           pkgs.overlays = [ (import part.config.flakeInputsOf.my-nix.rust-overlay) ];
 
+          myDevShell.cleanups = {
+            cargo = {
+              sharedCache = "cargo";
+              script = ''
+                cd "$HOME" || exit 1
+                ${gcCargo}/bin/cargo clean gc -Zgc \
+                  --max-index-age=0seconds --max-src-size=0 --max-download-size=0 --max-git-size=0
+              '';
+            };
+          } // lib.optionalAttrs useKache {
+            kache = {
+              sharedCache = "kache";
+              script = ''
+                KACHE_CACHE_DIR="''${KACHE_CACHE_DIR:-$HOME/.cache/kache}" \
+                  ${kache}/bin/kache clean --cache --yes
+              '';
+            };
+          };
           myDevShell.buildInputs = buildInputs ++ devInputs ++ (attrValues scripts);
           # Importing the rust module is itself the opt-in to a C toolchain:
           # Rust builds almost always need cc available (build scripts,

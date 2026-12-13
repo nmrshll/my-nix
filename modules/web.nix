@@ -401,6 +401,41 @@ with builtins; let
           web.appNames = appNames;
           web.ports = resolvedPorts;
 
+          myDevShell.cleanups = {
+            npm = {
+              sharedCache = "npm";
+              script = ''
+                if [ -d "$HOME/.npm/_cacache" ] && [ ! -L "$HOME/.npm" ]; then
+                  ${cfg.nodePackage}/bin/npm --cache="$HOME/.npm" cache clean --force
+                fi
+              '';
+            };
+            npx = {
+              sharedCache = "npx";
+              script = ''
+                if [ -d "$HOME/.npm/_npx" ] && [ ! -L "$HOME/.npm" ]; then
+                  ${cfg.nodePackage}/bin/npm --cache="$HOME/.npm" cache npx rm --force
+                fi
+              '';
+            };
+            ${pmName} = {
+              sharedCache = pmName;
+              script = {
+                pnpm = ''
+                  export NPM_CONFIG_MANAGE_PACKAGE_MANAGER_VERSIONS=false
+                  ${pm}/bin/pnpm store prune || exit 1
+                  ${lib.optionalString (lib.versionAtLeast (pm.version or "0") "11") ''
+                    ${pm}/bin/pnpm cache delete '*' '@*/*'
+                  ''}
+                '';
+                yarn = if lib.versionAtLeast (pm.version or "1") "2"
+                  then "${pm}/bin/yarn cache clean --mirror"
+                  else "${pm}/bin/yarn cache clean";
+                bun = "${pm}/bin/bun pm cache rm";
+              }.${pmName};
+            };
+          };
+
           myDevShell.buildInputs =
             [ cfg.nodePackage pm ]
             ++ cfg.extraPackages

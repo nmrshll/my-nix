@@ -26,6 +26,11 @@ with builtins; let
               lib.types.str
               (lib.types.submodule {
                 options = {
+                  sharedCache = lib.mkOption {
+                    type = lib.types.nullOr (lib.types.strMatching "[a-zA-Z0-9_-]+");
+                    default = null;
+                    description = "Skip this action when mkspace handles the named global cache.";
+                  };
                   path = lib.mkOption {
                     type = lib.types.nullOr lib.types.str;
                     default = null;
@@ -104,6 +109,11 @@ with builtins; let
             status=0
             ${lib.concatMapStringsSep "\n" (item: ''
               (
+                ${lib.optionalString (!isString item && item.sharedCache != null) ''
+                  case ":''${MKSPACE_GLOBAL_CLEANUPS:-}:" in
+                    *:${item.sharedCache}:*) exit 0 ;;
+                  esac
+                ''}
                 :
                 ${genCleanupCmd item}
               ) || status=1

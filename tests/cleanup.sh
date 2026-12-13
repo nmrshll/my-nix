@@ -16,6 +16,7 @@ cat >flake.nix <<'NIX'
     perSystem.myDevShell = {
       buildInputs = throw "cleanup forced the dev shell";
       cleanups = {
+        shared = { sharedCache = "cargo"; script = "touch shared"; };
         absent = { type = "file"; path = "missing"; };
         fail.script = "if [ -f fail ]; then exit 1; fi";
         generated = { type = "dir"; path = "generated"; };
@@ -28,8 +29,11 @@ run_cleanup() {
   nix run --impure --no-write-lock-file --override-input my-nix "path:$repo" .#cleanup
 }
 mkdir generated
-run_cleanup
+MKSPACE_GLOBAL_CLEANUPS="npm:cargo:kache" run_cleanup
 test ! -e generated
+test ! -e shared
+MKSPACE_GLOBAL_CLEANUPS="other-cargo" run_cleanup
+test -e shared
 mkdir generated
 touch fail
 if run_cleanup; then exit 1; fi
