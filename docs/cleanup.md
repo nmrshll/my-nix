@@ -24,8 +24,12 @@ Running cleanup directly can evict downloads and compiler outputs used by
 other projects. The web module contributes npm, npx and the configured
 package manager (pnpm, Yarn or Bun). The Rust module contributes Cargo global
 GC and Kache when enabled. Cargo uses its normal home, including any exported
-`CARGO_HOME`. Kache uses `KACHE_CACHE_DIR` or `~/.cache/kache`. Stop related
-builds and installs before cleanup. Future builds may need network access.
+`CARGO_HOME`. Kache cleans existing stores at `~/.cache/kache` and, on macOS,
+`~/Library/Caches/kache`. An explicit `KACHE_CACHE_DIR` adds a store if it
+is distinct. Each store gets one `kache clean --cache --yes` invocation.
+Missing stores are skipped. A failure is reported after trying the remaining
+stores. Stop related builds and installs before cleanup. Future builds may
+need network access.
 
 Use `sharedCache = "name"` on an action that also has a nix-home equivalent.
 When mkspace invokes repository apps, it passes the names of the machine-wide

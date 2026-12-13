@@ -16,6 +16,9 @@ let
     in
     assert enabled.cargo.sharedCache == "cargo";
     assert enabled.kache.sharedCache == "kache";
+    assert my.inputs.nixpkgs.lib.hasInfix "$HOME/.cache/kache" enabled.kache.script;
+    assert my.inputs.nixpkgs.lib.hasInfix "$HOME/Library/Caches/kache" enabled.kache.script
+      == (system == "aarch64-darwin");
     assert my.inputs.nixpkgs.lib.hasInfix "/bin/cargo clean gc -Zgc" disabled.cargo.script;
     assert !(disabled ? kache);
     true;

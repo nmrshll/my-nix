@@ -250,8 +250,26 @@ with builtins; let
             kache = {
               sharedCache = "kache";
               script = ''
-                KACHE_CACHE_DIR="''${KACHE_CACHE_DIR:-$HOME/.cache/kache}" \
-                  ${kache}/bin/kache clean --cache --yes
+                stores=("$HOME/.cache/kache")
+                ${lib.optionalString isDarwin ''stores+=("$HOME/Library/Caches/kache")''}
+                if [ -n "''${KACHE_CACHE_DIR:-}" ]; then
+                  stores+=("$KACHE_CACHE_DIR")
+                fi
+
+                cleaned=()
+                failed=0
+                for store in "''${stores[@]}"; do
+                  [ -d "$store" ] || continue
+                  for previous in "''${cleaned[@]}"; do
+                    [ "$store" -ef "$previous" ] && continue 2
+                  done
+                  cleaned+=("$store")
+                  if ! KACHE_CACHE_DIR="$store" ${kache}/bin/kache clean --cache --yes; then
+                    echo "Kache cleanup failed for $store" >&2
+                    failed=1
+                  fi
+                done
+                exit "$failed"
               '';
             };
           };
