@@ -1,6 +1,10 @@
 {
   config.perSystem = { pkgs, l, inputs', ... }: {
 
+    # Neither pinned nixpkgs input packages Ukishima.
+    ownPkgs.ukishima = {}:
+      if pkgs.stdenv.hostPlatform.isLinux then pkgs.callPackage ./ukishima/package.nix { } else null;
+
     # firefox-addons still pins 0.16 (Dexie). The queue needs 1.5 storage.local.
     ownPkgs.scriptcat-firefox = {}:
       let
