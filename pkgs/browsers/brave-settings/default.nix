@@ -1,9 +1,10 @@
-{ ... }: {
+{ config, ... }: {
   config.perSystem = { pkgs, system, ... }: {
     ownPkgs.brave-settings-runner = { }:
       let
         helper = import ./helper.nix {
           inherit pkgs;
+          craneLib = config.flakeInputsOf.my-nix.crane.mkLib pkgs;
           tools = builtins.getFlake "git+file:///Users/me/src/me/tools";
         };
         launcher = pkgs.writeShellApplication {

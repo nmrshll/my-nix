@@ -1,4 +1,4 @@
-{ pkgs, tools }:
+{ pkgs, tools, craneLib }:
 let
   crate = "${tools}/crates/brave-settings";
   crateManifest = builtins.fromTOML (builtins.readFile "${crate}/Cargo.toml");
@@ -11,21 +11,32 @@ let
       else dependency
     ) crateManifest.dependencies;
   });
-  # Build this crate alone: the tools workspace includes unrelated media
-  # clients and their dependencies. Keep these versions aligned with its lock.
-  # Give the source a stable name and hash only the helper's files.
+  # Hash only the helper's files, independent of the tools checkout path.
   src = builtins.path { path = "${crate}/src"; name = "brave-settings-src"; };
-  source = pkgs.runCommand "brave-settings-source" { } ''
+  cargoLock = ./brave-settings.lock;
+  mkSource = source: pkgs.runCommand "brave-settings-source" { } ''
     mkdir -p "$out"
-    cp -r ${src} "$out/src"
+    cp -r ${source} "$out/src"
     cp ${manifest} "$out/Cargo.toml"
-    cp ${./brave-settings.lock} "$out/Cargo.lock"
+    cp ${cargoLock} "$out/Cargo.lock"
   '';
-in pkgs.rustPlatform.buildRustPackage {
-  pname = "brave-settings";
-  version = crateManifest.package.version;
-  src = source;
-  cargoLock.lockFile = ./brave-settings.lock;
+  common = {
+    pname = "brave-settings";
+    version = crateManifest.package.version;
+    cargoVendorDir = craneLib.vendorCargoDeps { inherit cargoLock; };
+    strictDeps = true;
+  };
+  # The generated manifest is a derivation. Supply a stub directly so Crane
+  # can prepare dependencies without evaluating a build or reading real sources.
+  cargoArtifacts = craneLib.buildDepsOnly (common // {
+    dummySrc = mkSource (pkgs.writeTextDir "main.rs" "fn main() {}");
+    # Never cache the stub binary. Nix normalizes source timestamps, so Cargo
+    # can otherwise mistake it for the real helper on the next build.
+    preInstall = "cargo clean --release --package brave-settings";
+  });
+in craneLib.buildPackage (common // {
+  inherit cargoArtifacts;
+  src = mkSource src;
   nativeCheckInputs = [ pkgs.nodejs ];
   doCheck = true;
-}
+})
