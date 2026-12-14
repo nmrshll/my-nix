@@ -1,3 +1,5 @@
+mod drawer;
+use drawer::{Drawer, Edit, Tasks};
 mod layout;
 mod selector;
 
@@ -19,6 +21,8 @@ use std::{io, os::unix::net::UnixDatagram, path::PathBuf};
 
 #[derive(Default)]
 struct Desk {
+    drawer: Option<Drawer>,
+    tasks: Tasks,
     super_down: bool,
     hud: Option<(Id, Selector)>,
 }
@@ -27,7 +31,11 @@ struct Desk {
 #[derive(Clone, Debug)]
 enum Message {
     Command(String),
+    Frame,
+    Dismiss,
+    Edit(Edit),
     Event(iced::Event),
+    Click(Id),
 }
 
 fn socket() -> PathBuf {
@@ -52,7 +60,18 @@ impl Desk {
     fn subscription(&self) -> Subscription<Message> {
         Subscription::batch([
             Subscription::run(commands),
-            event::listen().map(Message::Event),
+            if self.drawer.as_ref().is_some_and(|d| d.moving) {
+                iced::time::every(std::time::Duration::from_millis(16)).map(|_| Message::Frame)
+            } else {
+                Subscription::none()
+            },
+            event::listen_with(|event, _, id| match event {
+                iced::Event::Mouse(iced::mouse::Event::ButtonPressed(_)) => {
+                    Some(Message::Click(id))
+                }
+                iced::Event::Keyboard(_) => Some(Message::Event(event)),
+                _ => None,
+            }),
         ])
     }
     fn finish(&mut self, commit: bool) -> Task<Message> {
@@ -67,7 +86,31 @@ impl Desk {
     fn update(&mut self, msg: Message) -> Task<Message> {
         use keyboard::Event::*;
         match msg {
+            Message::Click(id) if self.drawer.as_ref().is_some_and(|d| d.id == id) => {
+                return Task::done(Message::KeyboardInteractivityChange {
+                    id,
+                    keyboard_interactivity: KeyboardInteractivity::Exclusive,
+                });
+            }
+            Message::Frame => return Drawer::frame(&mut self.drawer),
+            Message::Dismiss => {
+                if let Some(d) = &mut self.drawer
+                    && !d.closing
+                {
+                    d.toggle()
+                }
+            }
+            Message::Edit(e) => self.tasks.edit(e),
             Message::Command(cmd) => match cmd.as_str() {
+                "tasks" => {
+                    if let Some(d) = &mut self.drawer {
+                        d.toggle()
+                    } else {
+                        let (drawer, task) = Drawer::open();
+                        self.drawer = Some(drawer);
+                        return task;
+                    }
+                }
                 "confirm" => return self.finish(true),
                 "cancel" => return self.finish(false),
                 "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" => {
@@ -107,7 +150,13 @@ impl Desk {
                 KeyPressed {
                     key: Key::Named(Named::Escape),
                     ..
-                } => return self.finish(false),
+                } => {
+                    return if self.hud.is_some() {
+                        self.finish(false)
+                    } else {
+                        Task::done(Message::Dismiss)
+                    };
+                }
                 KeyPressed {
                     key: Key::Named(Named::Enter),
                     ..
@@ -130,6 +179,9 @@ impl Desk {
         Task::none()
     }
     fn view(&self, id: Id) -> Element<'_, Message> {
+        if self.drawer.as_ref().is_some_and(|d| d.id == id) {
+            return self.tasks.view();
+        }
         let Some((hid, s)) = &self.hud else {
             return text("").into();
         };
@@ -195,10 +247,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
             .run()?;
         }
-        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "confirm" | "cancel" => {
+        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "tasks" | "confirm" | "cancel" => {
             UnixDatagram::unbound()?.send_to(cmd.as_bytes(), socket())?;
         }
-        _ => return Err("usage: niri-desk serve|inspect|1..9|confirm|cancel".into()),
+        _ => return Err("usage: niri-desk serve|inspect|tasks|1..9|confirm|cancel".into()),
     }
     Ok(())
 }
