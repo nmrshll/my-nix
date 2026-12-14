@@ -1,4 +1,5 @@
 mod calendar;
+mod theme;
 use calendar::{Calendar, Change};
 use drawer::Side;
 mod drawer;
@@ -237,21 +238,32 @@ impl Desk {
         let windows = &s.layout.columns[&s.column];
         let mut rows = column![
             text(format!(
-                "Column {}     ·     {} / {}",
+                "Column {}    ·    {} of {}",
                 s.column,
                 s.row + 1,
                 windows.len()
             ))
-            .size(18),
-            text(windows[s.row].title.as_deref().unwrap_or("Untitled")).size(24)
+            .size(18)
         ]
-        .spacing(12);
-        for (index, w) in windows.iter().enumerate() {
-            rows = rows.push(text(format!(
-                "{}  {}",
-                index + 1,
-                w.title.as_deref().unwrap_or("Untitled")
-            )));
+        .spacing(10);
+        // Keep the selection visible even for very tall stacks.
+        let start = s.row.saturating_sub(2).min(windows.len().saturating_sub(5));
+        for (index, w) in windows.iter().enumerate().skip(start).take(5) {
+            let title = w.title.as_deref().unwrap_or("Untitled");
+            let label = text(format!("{}     {}", index + 1, title))
+                .wrapping(iced::widget::text::Wrapping::None);
+            let item = container(label).clip(true).width(iced::Fill).padding(9);
+            rows = rows.push(if index == s.row {
+                item.style(|t: &iced::Theme| {
+                    let pair = t.extended_palette().primary.base;
+                    container::Style::default()
+                        .background(pair.color)
+                        .color(pair.text)
+                        .border(iced::border::rounded(6))
+                })
+            } else {
+                item
+            });
         }
         container(scrollable(rows)).padding(24).into()
     }
@@ -286,6 +298,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 Desk::update,
                 Desk::view,
             )
+            .theme(|_: &Desk, _:Id| Some(theme::noctalia()))
             .subscription(Desk::subscription)
             .settings(iced_layershell::Settings {
                 layer_settings: LayerShellSettings {

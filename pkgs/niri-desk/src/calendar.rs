@@ -43,7 +43,9 @@ impl Calendar {
         let mut body = column![
             row![
                 text("Calendar").size(30).width(Fill),
-                button("Close").on_press(Message::Dismiss)
+                button("Close")
+                    .style(button::secondary)
+                    .on_press(Message::Dismiss)
             ],
             row![
                 button("<").on_press(Message::Date(Change::Previous)),

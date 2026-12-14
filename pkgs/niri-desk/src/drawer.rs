@@ -197,7 +197,9 @@ impl Tasks {
                         .label(label.as_str())
                         .width(Fill)
                         .on_toggle(move |b| Message::Edit(Edit::Check(i, b))),
-                    button("×").on_press(Message::Edit(Edit::Remove(i)))
+                    button("×")
+                        .style(button::text)
+                        .on_press(Message::Edit(Edit::Remove(i)))
                 ]
                 .spacing(10),
             );
@@ -207,7 +209,9 @@ impl Tasks {
             column![
                 row![
                     text("Tasks").size(30).width(Fill),
-                    button("Close").on_press(Message::Dismiss)
+                    button("Close")
+                        .style(button::secondary)
+                        .on_press(Message::Dismiss)
                 ],
                 text(format!("{left} remaining")),
                 row![
