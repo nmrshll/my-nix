@@ -17,10 +17,6 @@
         install -Dm644 ${src} "$out/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/${addonId}.xpi"
       '';
 
-    ownPkgs.niri-desk = {}:
-      if pkgs.stdenv.hostPlatform.isLinux then pkgs.callPackage ./niri-desk/package.nix { }
-      else null;
-
     ownPkgs.blender = {}:
       if pkgs.stdenv.hostPlatform.system == "aarch64-darwin"
       then pkgs.callPackage ./blender/package.nix { }
