@@ -1,5 +1,5 @@
 { lib, stdenvNoCC, fetchFromGitHub, makeWrapper, quickshell, bash, jq
-, coreutils, python3, libnotify, procps, xdg-utils, curl, gnugrep, gawk, gnused }:
+, coreutils, python3, libnotify, procps, xdg-utils, curl, gnugrep, gawk, gnused, qt6 }:
 stdenvNoCC.mkDerivation {
   pname = "ukishima";
   version = "0-unstable-2026-12-13";
@@ -12,7 +12,10 @@ stdenvNoCC.mkDerivation {
   nativeBuildInputs = [ makeWrapper ];
   # Allow the caller to own static wallpaper and palette generation.
   postPatch = ''
-    substituteInPlace shell.qml --replace-fail 'wallpaperBootProc.running = true;' \
+    cp ${./StaticBackground.qml} StaticBackground.qml
+    substituteInPlace shell.qml \
+      --replace-fail 'ShellRoot {' 'ShellRoot { StaticBackground {}' \
+      --replace-fail 'wallpaperBootProc.running = true;' \
       'wallpaperBootProc.running = Quickshell.env("UKISHIMA_STATIC") !== "1";'
     substituteInPlace Singletons/Walls.qml --replace-fail 'if (liveProc.running)' \
       'if (Quickshell.env("UKISHIMA_STATIC") === "1" || liveProc.running)'
@@ -25,6 +28,7 @@ stdenvNoCC.mkDerivation {
     cp -R *.qml *.json *.conf launch.sh Singletons components lib lockscreen scripts sound surfaces LICENSE "$dest/"
     patchShebangs "$dest"
     makeWrapper "$dest/launch.sh" "$out/bin/ukishima" \
+      --prefix QT_PLUGIN_PATH : "${qt6.qtimageformats}/${qt6.qtbase.qtPluginPrefix}" \
       --prefix PATH : ${lib.makeBinPath [ quickshell bash jq coreutils python3 libnotify procps xdg-utils curl gnugrep gawk gnused ]}
     runHook postInstall
   '';
