@@ -1,6 +1,22 @@
 {
   config.perSystem = { pkgs, l, inputs', ... }: {
 
+    # firefox-addons still pins 0.16 (Dexie). The queue needs 1.5 storage.local.
+    ownPkgs.scriptcat-firefox = {}:
+      let
+        addonId = "{8e515334-52b5-4cc5-b4e8-675d50af677d}";
+        version = "1.5.2";
+        src = pkgs.fetchurl {
+          url = "https://addons.mozilla.org/firefox/downloads/file/5259254/scriptcat-${version}.xpi";
+          sha256 = "a12473363458d02da841f3b523ece6d70f9355e265938dba853953b46c1e7b27";
+        };
+      in pkgs.runCommand "scriptcat-${version}" {
+        passthru = { inherit addonId version; };
+        meta = { description = "ScriptCat Firefox userscript manager"; homepage = "https://docs.scriptcat.org/"; };
+      } ''
+        install -Dm644 ${src} "$out/share/mozilla/extensions/{ec8030f7-c20a-464f-9b0e-13a3a9e97384}/${addonId}.xpi"
+      '';
+
     ownPkgs.niri-desk = {}:
       if pkgs.stdenv.hostPlatform.isLinux then pkgs.callPackage ./niri-desk/package.nix { }
       else null;
