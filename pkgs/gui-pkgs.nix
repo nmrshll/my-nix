@@ -1,6 +1,22 @@
 {
   config.perSystem = { pkgs, l, inputs', ... }: {
 
+    # UTM's virtual GPU cannot supply the desktop GL context Ghostty needs.
+    ownPkgs.ghostty-software = {}:
+      if pkgs.stdenv.hostPlatform.isLinux then pkgs.symlinkJoin {
+        name = "ghostty-software-${pkgs.ghostty.version}";
+        paths = [ pkgs.ghostty ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          wrapProgram "$out/bin/ghostty" --set LIBGL_ALWAYS_SOFTWARE 1 --set GSK_RENDERER gl
+          for file in "$out"/share/{applications/com.mitchellh.ghostty.desktop,dbus-1/services/com.mitchellh.ghostty.service,systemd/user/app-com.mitchellh.ghostty.service}; do
+            unlink "$file"
+            substitute "${pkgs.ghostty}/''${file#"$out/"}" "$file" \
+              --replace-fail "${pkgs.ghostty}/bin/ghostty" "$out/bin/ghostty"
+          done
+        '';
+      } else null;
+
     # Neither pinned nixpkgs input packages Ukishima.
     ownPkgs.ukishima = {}:
       if pkgs.stdenv.hostPlatform.isLinux then pkgs.callPackage ./ukishima/package.nix { } else null;
