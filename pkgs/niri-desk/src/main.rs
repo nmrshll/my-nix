@@ -30,6 +30,7 @@ struct Desk {
     calendar: Calendar,
     restore_scroll: bool,
     super_down: bool,
+    from_binding: bool,
     hud: Option<(Id, Selector)>,
 }
 
@@ -38,6 +39,7 @@ struct Desk {
 enum Message {
     Command(String),
     Frame,
+    CheckRelease(Id),
     Date(Change),
     Scroll(f32),
     Dismiss,
@@ -129,7 +131,13 @@ impl Desk {
             }
             Message::Date(c) => self.calendar.change(c),
             Message::Edit(e) => self.tasks.edit(e),
-            Message::Command(cmd) => match cmd.as_str() {
+            Message::CheckRelease(id)
+                if !self.super_down
+                    && self.hud.as_ref().is_some_and(|(active, _)| *active == id) =>
+            {
+                return self.finish(true);
+            }
+            Message::Command(cmd) => match cmd.strip_prefix("key-").unwrap_or(&cmd) {
                 "tasks" | "calendar" | "swipe-left" | "swipe-right" => {
                     let side = match cmd.as_str() {
                         "tasks" | "swipe-right" => Side::Tasks,
@@ -158,7 +166,7 @@ impl Desk {
                 "confirm" => return self.finish(true),
                 "cancel" => return self.finish(false),
                 "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" => {
-                    let digit = cmd.parse().unwrap();
+                    let digit = cmd.strip_prefix("key-").unwrap_or(&cmd).parse().unwrap();
                     if let Some((_, selector)) = &mut self.hud {
                         if !selector.tap(digit) {
                             return self.finish(false);
@@ -173,6 +181,7 @@ impl Desk {
                         }
                         let id = Id::unique();
                         self.super_down = false;
+                        self.from_binding = cmd.starts_with("key-");
                         self.hud = Some((id, s));
                         return Task::done(Message::NewLayerShell {
                             id,
@@ -211,6 +220,21 @@ impl Desk {
                         return self.finish(true);
                     }
                     self.super_down = mods.logo();
+                    // A quick chord may have ended before the HUD got focus.
+                    // Allow the initial Wayland modifier events to settle. Stale
+                    // timers must never confirm a subsequent selection.
+                    if self.from_binding
+                        && !mods.logo()
+                        && let Some((id, _)) = &self.hud
+                    {
+                        let id = *id;
+                        return Task::perform(
+                            async {
+                                tokio::time::sleep(std::time::Duration::from_millis(180)).await
+                            },
+                            move |_| Message::CheckRelease(id),
+                        );
+                    }
                 }
                 KeyReleased {
                     key: Key::Named(Named::Super),
@@ -271,6 +295,12 @@ impl Desk {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cmd = std::env::args().nth(1).unwrap_or_default();
+    if let Some(digit) = cmd.strip_prefix("key-")
+        && matches!(digit.as_bytes(), [b'1'..=b'9'])
+    {
+        UnixDatagram::unbound()?.send_to(cmd.as_bytes(), socket())?;
+        return Ok(());
+    }
     match cmd.as_str() {
         "inspect" => {
             for (col, windows) in Layout::read()?.columns {
