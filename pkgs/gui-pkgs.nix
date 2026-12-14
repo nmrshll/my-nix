@@ -1,6 +1,10 @@
 {
   config.perSystem = { pkgs, l, inputs', ... }: {
 
+    ownPkgs.niri-desk = {}:
+      if pkgs.stdenv.hostPlatform.isLinux then pkgs.callPackage ./niri-desk/package.nix { }
+      else null;
+
     ownPkgs.blender = {}:
       if pkgs.stdenv.hostPlatform.system == "aarch64-darwin"
       then pkgs.callPackage ./blender/package.nix { }

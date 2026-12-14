@@ -43,7 +43,7 @@ impl Layout {
         Self::parse(id, &msg(&["-j", "windows"])?)
     }
 
-    fn parse(workspace: u64, data: &[u8]) -> io::Result<Self> {
+    pub(crate) fn parse(workspace: u64, data: &[u8]) -> io::Result<Self> {
         let mut columns = BTreeMap::<usize, Vec<Window>>::new();
         for window in serde_json::from_slice::<Vec<Window>>(data)? {
             if let Some((col, _)) = window.layout.pos_in_scrolling_layout
