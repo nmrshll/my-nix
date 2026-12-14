@@ -1,3 +1,6 @@
+mod calendar;
+use calendar::{Calendar, Change};
+use drawer::Side;
 mod drawer;
 use drawer::{Drawer, Edit, Tasks};
 mod layout;
@@ -23,6 +26,7 @@ use std::{io, os::unix::net::UnixDatagram, path::PathBuf};
 struct Desk {
     drawer: Option<Drawer>,
     tasks: Tasks,
+    calendar: Calendar,
     restore_scroll: bool,
     super_down: bool,
     hud: Option<(Id, Selector)>,
@@ -33,6 +37,7 @@ struct Desk {
 enum Message {
     Command(String),
     Frame,
+    Date(Change),
     Scroll(f32),
     Dismiss,
     Edit(Edit),
@@ -88,7 +93,12 @@ impl Desk {
     fn update(&mut self, msg: Message) -> Task<Message> {
         use keyboard::Event::*;
         match msg {
-            Message::Click(id) if self.drawer.as_ref().is_some_and(|d| d.id == id) => {
+            Message::Click(id)
+                if self
+                    .drawer
+                    .as_ref()
+                    .is_some_and(|d| d.id == id && d.side == Side::Tasks) =>
+            {
                 return Task::done(Message::KeyboardInteractivityChange {
                     id,
                     keyboard_interactivity: KeyboardInteractivity::Exclusive,
@@ -116,17 +126,33 @@ impl Desk {
                     d.toggle()
                 }
             }
+            Message::Date(c) => self.calendar.change(c),
             Message::Edit(e) => self.tasks.edit(e),
             Message::Command(cmd) => match cmd.as_str() {
-                "tasks" => {
+                "tasks" | "calendar" | "swipe-left" | "swipe-right" => {
+                    let side = match cmd.as_str() {
+                        "tasks" | "swipe-right" => Side::Tasks,
+                        _ => Side::Calendar,
+                    };
                     if let Some(d) = &mut self.drawer {
-                        d.toggle()
-                    } else {
-                        let (drawer, task) = Drawer::open();
-                        self.restore_scroll = true;
-                        self.drawer = Some(drawer);
-                        return task;
+                        if cmd.starts_with("swipe-") {
+                            // A reverse swipe dismisses the current drawer first.
+                            if (d.side == side) == d.closing {
+                                d.toggle()
+                            }
+                            return Task::none();
+                        }
+                        if d.side == side {
+                            d.toggle();
+                            return Task::none();
+                        }
                     }
+                    let (drawer, task) = Drawer::open(side);
+                    self.restore_scroll = side == Side::Tasks;
+                    return match self.drawer.replace(drawer) {
+                        Some(old) => Task::batch([window::close(old.id), task]),
+                        None => task,
+                    };
                 }
                 "confirm" => return self.finish(true),
                 "cancel" => return self.finish(false),
@@ -197,7 +223,10 @@ impl Desk {
     }
     fn view(&self, id: Id) -> Element<'_, Message> {
         if self.drawer.as_ref().is_some_and(|d| d.id == id) {
-            return self.tasks.view();
+            return match self.drawer.as_ref().unwrap().side {
+                Side::Tasks => self.tasks.view(),
+                Side::Calendar => self.calendar.view(),
+            };
         }
         let Some((hid, s)) = &self.hud else {
             return text("").into();
@@ -267,10 +296,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             })
             .run()?;
         }
-        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "tasks" | "confirm" | "cancel" => {
+        "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "tasks" | "calendar" | "swipe-left" | "swipe-right" | "confirm" | "cancel" => {
             UnixDatagram::unbound()?.send_to(cmd.as_bytes(), socket())?;
         }
-        _ => return Err("usage: niri-desk serve|inspect|tasks|1..9|confirm|cancel".into()),
+        _ => return Err("usage: niri-desk serve|inspect|tasks|calendar|swipe-left|swipe-right|1..9|confirm|cancel".into()),
     }
     Ok(())
 }

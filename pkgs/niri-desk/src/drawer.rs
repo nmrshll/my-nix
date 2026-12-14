@@ -13,7 +13,22 @@ use std::{fs, io, io::Write, os::unix::fs::OpenOptionsExt, path::PathBuf};
 const WIDTH: i32 = 380;
 const SLIDE: Duration = Duration::from_millis(210);
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Side {
+    Tasks,
+    Calendar,
+}
+impl Side {
+    fn margin(self, x: i32) -> (i32, i32, i32, i32) {
+        match self {
+            Self::Tasks => (0, 0, 0, x),
+            Self::Calendar => (0, x, 0, 0),
+        }
+    }
+}
+
 pub struct Drawer {
+    pub side: Side,
     pub id: Id,
     pub closing: bool,
     pub moving: bool,
@@ -21,21 +36,32 @@ pub struct Drawer {
     from: f32,
 }
 impl Drawer {
-    pub fn open() -> (Self, Task<Message>) {
+    pub fn open(side: Side) -> (Self, Task<Message>) {
         let id = Id::unique();
         let settings = NewLayerShellSettings {
-            namespace: Some("desk-tasks".into()),
+            namespace: Some(
+                match side {
+                    Side::Tasks => "desk-tasks",
+                    Side::Calendar => "desk-calendar",
+                }
+                .into(),
+            ),
             size: Some((WIDTH as u32, 0)),
-            anchor: Anchor::Left | Anchor::Top | Anchor::Bottom,
+            anchor: (match side {
+                Side::Tasks => Anchor::Left,
+                Side::Calendar => Anchor::Right,
+            }) | Anchor::Top
+                | Anchor::Bottom,
             layer: Layer::Overlay,
             keyboard_interactivity: KeyboardInteractivity::None,
             exclusive_zone: Some(0),
-            margin: Some((0, 0, 0, -WIDTH)),
+            margin: Some(side.margin(-WIDTH)),
             ..Default::default()
         };
         (
             Self {
                 id,
+                side,
                 closing: false,
                 moving: true,
                 started: Instant::now(),
@@ -71,7 +97,7 @@ impl Drawer {
         let offset = ((d.position() - 1.) * WIDTH as f32).round() as i32;
         Task::done(Message::MarginChange {
             id,
-            margin: (0, 0, 0, offset),
+            margin: d.side.margin(offset),
         })
     }
 }
