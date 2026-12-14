@@ -8,6 +8,7 @@ use iced::{
 };
 use iced_layershell::reexport::{Anchor, KeyboardInteractivity, Layer, NewLayerShellSettings};
 use std::time::{Duration, Instant};
+use std::{fs, io, io::Write, os::unix::fs::OpenOptionsExt, path::PathBuf};
 
 const WIDTH: i32 = 380;
 const SLIDE: Duration = Duration::from_millis(210);
@@ -78,6 +79,9 @@ impl Drawer {
 #[derive(Default)]
 pub struct Tasks {
     draft: String,
+    path: Option<PathBuf>,
+    pub scroll: f32,
+    warning: String,
     entries: Vec<(String, bool)>,
 }
 
@@ -89,9 +93,54 @@ pub enum Edit {
     Remove(usize),
 }
 impl Tasks {
+    pub fn load(path: PathBuf) -> io::Result<Self> {
+        let entries = match fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)?,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Vec::new(),
+            Err(e) => return Err(e),
+        };
+        Ok(Self {
+            entries,
+            path: Some(path),
+            ..Default::default()
+        })
+    }
+    pub fn open() -> Self {
+        let root = std::env::var_os("XDG_DATA_HOME")
+            .filter(|s| !s.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| {
+                PathBuf::from(std::env::var_os("HOME").unwrap()).join(".local/share")
+            });
+        Self::load(root.join("niri-desk/tasks.json")).unwrap_or_else(|e| Self {
+            warning: format!("Cannot load tasks ({e}). Changes only last this session."),
+            ..Default::default()
+        })
+    }
+    fn save(&self, path: &PathBuf) -> io::Result<()> {
+        fs::create_dir_all(path.parent().unwrap())?;
+        let tmp = path.with_extension(format!("{}.tmp", std::process::id()));
+        let mut f = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&tmp)?;
+        let result = (|| {
+            f.write_all(&serde_json::to_vec(&self.entries)?)?;
+            f.sync_all()?;
+            fs::rename(&tmp, path)
+        })();
+        if result.is_err() {
+            let _ = fs::remove_file(tmp);
+        }
+        result
+    }
     pub fn edit(&mut self, edit: Edit) {
         match edit {
-            Edit::Draft(s) => self.draft = s,
+            Edit::Draft(s) => {
+                self.draft = s;
+                return;
+            }
             Edit::Add if !self.draft.trim().is_empty() => {
                 self.entries.push((self.draft.trim().into(), false));
                 self.draft.clear()
@@ -104,7 +153,13 @@ impl Tasks {
             Edit::Remove(i) if i < self.entries.len() => {
                 self.entries.remove(i);
             }
-            _ => {}
+            _ => return,
+        }
+        if let Some(path) = &self.path {
+            self.warning = match self.save(path) {
+                Ok(()) => String::new(),
+                Err(e) => format!("Unsaved changes: {e}"),
+            };
         }
     }
     pub fn view(&self) -> Element<'_, Message> {
@@ -137,7 +192,11 @@ impl Tasks {
                     button("Add").on_press(Message::Edit(Edit::Add)).padding(9)
                 ]
                 .spacing(8),
-                scrollable(list)
+                scrollable(list.padding(iced::Padding::default().right(14)))
+                    .height(Fill)
+                    .id("tasks")
+                    .on_scroll(|v| Message::Scroll(v.absolute_offset().y)),
+                text(self.warning.as_str()).size(13)
             ]
             .spacing(20),
         )
@@ -150,6 +209,25 @@ impl Tasks {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn saved_items_survive_reload_but_drafts_stay_in_memory() {
+        let dir = std::env::temp_dir().join(format!("niri-desk-test-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let path = dir.join("tasks.json");
+        let mut tasks = Tasks::load(path.clone()).unwrap();
+        tasks.edit(Edit::Draft("test".into()));
+        tasks.edit(Edit::Add);
+        tasks.edit(Edit::Check(0, true));
+        tasks.edit(Edit::Draft("draft".into()));
+        let restored = Tasks::load(path.clone()).unwrap();
+        assert_eq!(restored.entries, [("test".to_string(), true)]);
+        assert!(restored.draft.is_empty());
+        std::fs::write(&path, b"bad data").unwrap();
+        assert!(Tasks::load(path.clone()).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"bad data");
+        std::fs::remove_file(path).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
     #[test]
     fn edit_tasks() {
         let mut t = Tasks::default();

@@ -23,6 +23,7 @@ use std::{io, os::unix::net::UnixDatagram, path::PathBuf};
 struct Desk {
     drawer: Option<Drawer>,
     tasks: Tasks,
+    restore_scroll: bool,
     super_down: bool,
     hud: Option<(Id, Selector)>,
 }
@@ -32,6 +33,7 @@ struct Desk {
 enum Message {
     Command(String),
     Frame,
+    Scroll(f32),
     Dismiss,
     Edit(Edit),
     Event(iced::Event),
@@ -92,6 +94,20 @@ impl Desk {
                     keyboard_interactivity: KeyboardInteractivity::Exclusive,
                 });
             }
+            Message::Scroll(y) => {
+                // The new scrollable reports zero on its first layout.
+                if std::mem::take(&mut self.restore_scroll) && self.tasks.scroll > 0. {
+                    use iced::widget::operation::{AbsoluteOffset, scroll_to};
+                    return scroll_to(
+                        "tasks",
+                        AbsoluteOffset {
+                            x: 0.,
+                            y: self.tasks.scroll,
+                        },
+                    );
+                }
+                self.tasks.scroll = y;
+            }
             Message::Frame => return Drawer::frame(&mut self.drawer),
             Message::Dismiss => {
                 if let Some(d) = &mut self.drawer
@@ -107,6 +123,7 @@ impl Desk {
                         d.toggle()
                     } else {
                         let (drawer, task) = Drawer::open();
+                        self.restore_scroll = true;
                         self.drawer = Some(drawer);
                         return task;
                     }
@@ -232,7 +249,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 return Err(e.into());
             }
             iced_layershell::daemon(
-                Desk::default,
+                || Desk {
+                    tasks: Tasks::open(),
+                    ..Default::default()
+                },
                 || "niri-desk".into(),
                 Desk::update,
                 Desk::view,
