@@ -23,6 +23,7 @@ with builtins; let
         gcCargo = if pkgs.stdenv.hostPlatform.system == "aarch64-darwin"
           then pkgs.own.cargo-nightly else pkgs.rust-bin.nightly.latest.cargo;
         useKache = config.rust.kache.enable;
+        incrementalCrates = lib.unique config.rust.kache.incrementalCrates;
         useBlaze = config.rust.blaze.enable && blaze != null;
 
         buildInputs = config.rust.buildInputs ++ [
@@ -203,6 +204,8 @@ with builtins; let
           RUSTC_WRAPPER = "${kache}/bin/kache";
           KACHE_REAL_CARGO = "${rustToolchain}/bin/cargo";
           KACHE_BLAZE = useBlaze;
+        } // lib.optionalAttrs (useKache && incrementalCrates != [ ]) {
+          KACHE_INCREMENTAL_CRATES = lib.concatStringsSep "," incrementalCrates;
         };
 
       in
@@ -214,6 +217,12 @@ with builtins; let
         options.rust.blaze.enable = lib.mkEnableOption "Blaze in the Rust dev shell on Apple silicon macOS";
         options.rust.kache.enable = lib.mkEnableOption "Kache compiler caching in the Rust dev shell" // {
           default = true;
+        };
+        options.rust.kache.incrementalCrates = lib.mkOption {
+          type = lib.types.listOf (lib.types.strMatching "[^,[:space:]]+");
+          default = [ ];
+          example = [ "my_app" "my_cli" ];
+          description = "Rust crate names for which Kache should preserve local incremental compilation.";
         };
         options.rust.buildInputs = l.mkOption { type = l.types.listOf l.types.package; default = [ ]; };
         options.rust.nativeBuildInputs = l.mkOption { type = l.types.listOf l.types.package; default = [ ]; };

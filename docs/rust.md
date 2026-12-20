@@ -8,6 +8,15 @@ Cargo `target/` directory separate. Kache can share disk blocks when the store
 and target directories are on the same filesystem and it supports cloning.
 Set `KACHE_CACHE_DIR` before entering the shell to use another volume.
 
+Use `perSystem.rust.kache.incrementalCrates = [ "my_app" "my_cli" ];`
+to keep local incremental compilation for selected crates. Use rustc names
+with underscores. Kache still caches dependencies. An empty list or disabled
+Kache leaves `KACHE_INCREMENTAL_CRATES` unset by the module.
+
+For macOS binaries that link temporary native archives, also set
+`split-debuginfo = "packed"` in the corresponding Cargo dev package profile.
+Rust can then collect debug symbols before removing the temporary files.
+
 Blaze is opt-in. Set `perSystem.rust.blaze.enable = true;` in a consumer
 flake to add Blaze on Apple silicon macOS. With both tools enabled, Kache's
 Cargo shim routes eligible local commands to Blaze. With Kache disabled,

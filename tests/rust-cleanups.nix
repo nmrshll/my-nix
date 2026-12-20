@@ -1,19 +1,26 @@
-# Check registration without building a toolchain or touching live caches.
+# Check Rust shell settings and cleanup registration without building a toolchain or touching live caches.
 let
   my = builtins.getFlake (toString ./..);
-  actions = enable: (my.inputs.fp.lib.evalFlakeModule {
+  shells = kache: (my.inputs.fp.lib.evalFlakeModule {
     inputs.self.outPath = ../.;
     inputs.self.inputs.nixpkgs = my.inputs.nixpkgs;
   } {
     imports = builtins.attrValues my.flakeModuleGroups.essentials ++ [ my.flakeModules.rust ];
     systems = [ "aarch64-darwin" "x86_64-linux" ];
-    perSystem.rust.kache.enable = enable;
+    perSystem.rust.kache = kache;
   }).config.allSystems;
   check = system:
     let
-      enabled = (actions true).${system}.myDevShell.cleanups;
-      disabled = (actions false).${system}.myDevShell.cleanups;
+      get = kache: (shells kache).${system}.myDevShell;
+      selected = { incrementalCrates = [ "my_app" "my_cli" "my_app" ]; };
+      defaults = get { };
+      withoutKache = get (selected // { enable = false; });
+      enabled = defaults.cleanups;
+      disabled = withoutKache.cleanups;
     in
+    assert !(defaults.env ? KACHE_INCREMENTAL_CRATES);
+    assert !(withoutKache.env ? KACHE_INCREMENTAL_CRATES);
+    assert (get selected).env.KACHE_INCREMENTAL_CRATES == "my_app,my_cli";
     assert enabled.cargo.sharedCache == "cargo";
     assert enabled.kache.sharedCache == "kache";
     assert my.inputs.nixpkgs.lib.hasInfix "$HOME/.cache/kache" enabled.kache.script;
