@@ -7,6 +7,10 @@ let
     hash = "sha256-3SnruHVz7Pyxe6ZRyEi0RIIj8nK+tN4igxxVRuEUKQs=";
     build = "17B54";
   };
+  releases."26.2"."17.3.7003.10" = {
+    hash = "sha256-4GjtNzFw2fA3kwZeFqzQe59aQmJrd6YL7Kqi8RkmH8U=";
+    build = "17C7003j";
+  };
   release = releases.${version}.${metalVersion} or {};
   hash = if metalHash != null then metalHash else release.hash or null;
 in {

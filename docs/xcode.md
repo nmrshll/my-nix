@@ -87,8 +87,14 @@ After fixing any prerequisite, repeat provisioning and reload direnv.
 ### Pin another release
 
 Choose an Xcode release available as `darwin.xcode_<version>_Apple_silicon`
-in the consumer's nixpkgs. The tested pair is Xcode 26.1 (17B55) and
-Metal asset 17.2.54.0 (build 17B54, compiler 32023.830). Apple distributes
+in the consumer's nixpkgs. These pairs have built-in hashes.
+
+| Xcode | Xcode build | `metalVersion` | Metal build | Compiler |
+| --- | --- | --- | --- | --- |
+| 26.1 | 17B55 | `17.2.54.0` | 17B54 | 32023.830 |
+| 26.2 | 17C52 | `17.3.7003.10` | 17C7003j | 32023.864 |
+
+Apple distributes
 [Metal separately](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components).
 Provisioning runs Apple's component commands under the pinned Xcode,
 which can install a system-managed Metal asset. Set `xcode.metalBuild` to
