@@ -28,11 +28,16 @@ let
   apple = eval "aarch64-darwin";
   scoped = apple "nixpkgs" settings;
   full = apple "xcode" settings;
-  package = (scoped.ownPkgs.xcode-metal {});
+  package = scoped.ownPkgs.xcode-metal {};
+  unknown = apple "nixpkgs" (settings // { metalVersion = "99"; });
 in
 assert !((apple "nixpkgs" {}).ownPkgs ? xcode-metal);
 assert !((eval "x86_64-linux" "nixpkgs" settings).ownPkgs ? xcode-metal);
-assert !(builtins.tryEval (apple "nixpkgs" (settings // { metalVersion = "99"; })).myDevShell.shellHooks.xcode).success;
+assert !(builtins.tryEval unknown.myDevShell.shellHooks.xcode).success;
+# A new release must be provisionable before its Metal hash is recorded.
+assert builtins.isString unknown.apps.provision-xcode.program;
+assert !((apple "nixpkgs" {}).apps ? provision-xcode);
+assert !((eval "x86_64-linux" "nixpkgs" settings).apps ? provision-xcode);
 assert !(scoped.myDevShell.shellHooks ? toolchain);
 assert builtins.match ".*xcode-env.*" full.myDevShell.shellHooks.toolchain != null;
 {

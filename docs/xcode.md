@@ -34,46 +34,77 @@ shell, use e.g. `myDevShell.env.METAL = "${pkgs.own.xcode-metal}/bin/metal";`
 with `pkgs` in the perSystem arguments. The wrapper selects the Apple SDK
 only for that process.
 
-## Import the two Apple bundles once
+## Provision a project
 
-Use an already initialized Xcode or obtain the matching Apple silicon release
-from [Apple Developer Downloads](https://developer.apple.com/download/all/).
-Use the app name `Xcode.app` in any directory. The pinned nixpkgs
-`darwin.xcode_26_1_Apple_silicon` checks its recursive hash.
-Apple distributes the [Metal toolchain separately](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components).
-Install it in Xcode's Components settings if missing. Use a normal terminal
-outside the project shell to import the two directories.
+Run this in the repository that enables the module. Both commands read
+the same version declarations. The first can run before the shell exists.
 
 ```sh
-(
-  set -eu
-  app=/Applications/Xcode.app
-  export DEVELOPER_DIR="$app/Contents/Developer"
-  unset SDKROOT
-  /usr/bin/xcodebuild -version
-  metal=$(/usr/bin/xcrun --no-cache -sdk macosx -f metal)
-  bundle=${metal%/usr/bin/metal}
-  case "$bundle" in
-    */Metal.xctoolchain) ;;
-    *) echo "Expected the downloaded Metal toolchain, got $metal" >&2; exit 1 ;;
-  esac
-  printf '%s\n' "$bundle"
-  nix-store --add-fixed --recursive sha256 "$app"
-  nix-store --add-fixed --recursive sha256 "$bundle"
-)
+nix run .#provision-xcode
+nix develop
 ```
 
-Check the version in the MobileAsset directory name. For another pair,
-select an Xcode release available as `darwin.xcode_<version>_Apple_silicon`
-in the project's nixpkgs, set both version strings, and supply
-`xcode.metalHash` from `nix hash path "$bundle"` on the intended toolchain.
-The hash pins the bytes. A custom version label alone cannot verify them.
-The tested pair is Xcode 26.1 (17B55) and Metal asset 17.2.54.0
-(compiler 32023.830). Keep the shell profile rooted or repeat the import
-after garbage collection. Avoid publishing these local Apple inputs.
+For automatic provisioning, use [the direnv template](../templates/xcode-direnv/.envrc)
+as the consumer's `.envrc`. For an existing file, put the template's
+conditional block **before** `use flake`. Pass the same input overrides and
+evaluation flags to both calls. For a fresh repository with a local my-nix
+checkout, run `nix flake init -t ~/src/scripts/my-nix#xcode-direnv`, review
+the file and run `direnv allow`. The template watches Nix files and disables
+nix-direnv's stale shell fallback. A plain `use flake` cannot run a shell
+hook until after Nix has already tried to realise the required bundles.
+
+The app checks both exact Nix paths, tries configured substituters, then
+checks matching Xcode apps in `/Applications` and `~/Applications`. It
+downloads missing Xcode releases with [xcodes](https://github.com/XcodesOrg/xcodes),
+expands the signed XIP in a temporary directory, and checks its recursive
+store path before importing it. Keep enough free space for the archive,
+expanded app, and Nix copy. Each release has its own path. It never uses
+another release to satisfy a pin or changes the global Xcode selection.
+
+### Apple sign-in and recovery
+
+The default and `--non-interactive` modes let xcodes use its existing
+session without reading your terminal. If Apple needs authentication,
+run this from an interactive terminal in the same project.
+
+```sh
+nix run .#provision-xcode -- --authenticate
+direnv reload
+```
+
+This retries the exact download with interactive Apple Account and 2FA
+prompts. xcodes handles credentials and may store them in the macOS
+Keychain. Keep credentials out of flakes and `.envrc`. A failed download
+can also mean a network or release availability problem. If necessary,
+get the matching Apple silicon XIP from [Apple Developer Downloads](https://developer.apple.com/download/all/)
+and run `nix run .#provision-xcode -- --xip /path/to/Xcode.xip`.
+
+If Xcode needs first-launch setup, review Apple's terms and the printed
+command before running it. First launch can install system components
+and accept the license. The hook never runs sudo or accepts terms.
+After fixing any prerequisite, repeat provisioning and reload direnv.
+
+### Pin another release
+
+Choose an Xcode release available as `darwin.xcode_<version>_Apple_silicon`
+in the consumer's nixpkgs. The tested pair is Xcode 26.1 (17B55) and
+Metal asset 17.2.54.0 (build 17B54, compiler 32023.830). Apple distributes
+[Metal separately](https://developer.apple.com/documentation/xcode/downloading-and-installing-additional-xcode-components).
+Provisioning runs Apple's component commands under the pinned Xcode,
+which can install a system-managed Metal asset. Set `xcode.metalBuild` to
+the Apple build ID if needed. Otherwise a new pair requests that Xcode's
+default component. Apple controls which builds remain downloadable.
+
+For an unknown pair, the app verifies the mounted asset version and
+prints the recursive hash. Review and add `xcode.metalHash` to the project,
+then rerun. The shell requires the hash. Provisioning never edits the
+flake, accepts a different asset version or replaces a mismatched pin.
+Keep the shell profile rooted to avoid repeating imports after garbage
+collection. Avoid publishing these local Apple inputs.
 
 ## What was verified
 
+Run `python3 -B tests/provision-xcode.py` for offline download and retry tests.
 Run `bash tests/xcode.sh` in my-nix for both modes. The test checks path
 selection, environment isolation, C++ compilation and linking, and a real
 Metal shader compiled to AIR and linked into a metallib.

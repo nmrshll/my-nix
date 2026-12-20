@@ -1,17 +1,10 @@
-{ lib, darwin, requireFile, runCommand, writeShellScript, writeText
-, version, metalVersion, metalHash ? null, env ? { } }:
+{ lib, runCommand, writeShellScript, writeText
+, version, metalVersion, pins, env ? { } }:
 let
-  attr = "xcode_${lib.replaceStrings [ "." ] [ "_" ] version}_Apple_silicon";
-  xcode = darwin.${attr} or (throw "No darwin.${attr} in this project's nixpkgs");
-  # Xcode 26 ships Metal as a separate MobileAsset. Pin its contents too.
-  hashes."26.1"."17.2.54.0" = "sha256-3SnruHVz7Pyxe6ZRyEi0RIIj8nK+tN4igxxVRuEUKQs=";
-  metal = requireFile {
-    name = "Metal.xctoolchain";
-    hashMode = "recursive";
-    sha256 = if metalHash != null then metalHash else
-      hashes.${version}.${metalVersion} or (throw "Set xcode.metalHash for Xcode ${version} and Metal ${metalVersion}");
-    message = "Import Metal ${metalVersion} for Xcode ${version} with nix-store --add-fixed --recursive sha256 /path/to/Metal.xctoolchain (see my-nix/docs/xcode.md).";
-  };
+  inherit (pins) xcode;
+  metal = if pins.metal == null then
+    throw "Run nix run .#provision-xcode to determine xcode.metalHash for Xcode ${version} and Metal ${metalVersion}"
+    else pins.metal;
   developer = "${xcode}/Contents/Developer";
   sdk = "${developer}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk";
   clangBin = "${developer}/Toolchains/XcodeDefault.xctoolchain/usr/bin";

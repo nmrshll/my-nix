@@ -1,15 +1,37 @@
 let
-  xcode = { ... }: {
+  xcode = flake: {
     perSystem = { config, lib, pkgs, system, ... }:
       let
         cfg = config.xcode;
         package = pkgs.own.xcode-metal;
+        pins = pkgs.callPackage ../pkgs/xcode-metal/pins.nix {
+          inherit (cfg) version metalVersion metalHash metalBuild;
+        };
+        # Build this app independently of both requireFile inputs. Only the
+        # expected path strings cross the bootstrap boundary.
+        expected = drv: builtins.unsafeDiscardStringContext (toString drv);
+        client = if lib.versionAtLeast pkgs.xcodes.version "2.1" then pkgs.xcodes
+          else flake.config.flakeInputsOf.my-nix.nixpkgs-unstable.legacyPackages.${system}.xcodes;
+        provision = pkgs.writeShellScriptBin "provision-xcode" ''
+          exec ${pkgs.python3}/bin/python3 -I ${../pkgs/xcode-metal/provision.py} \
+            ${lib.escapeShellArgs [
+              cfg.version cfg.metalVersion (expected pins.xcode)
+              (if pins.metal == null then "" else expected pins.metal)
+              (if pins.build == null then "" else pins.build)
+              "${client}/bin/xcodes"
+            ]} "$@"
+        '';
         versionType = lib.types.strMatching "[0-9]+(\\.[0-9]+)*";
       in {
         options.xcode = {
           enable = lib.mkEnableOption "project-specific Xcode and Metal tools on Apple silicon";
           version = lib.mkOption { type = versionType; description = "Exact Xcode release in nixpkgs."; };
           metalVersion = lib.mkOption { type = versionType; description = "Metal MobileAsset version."; };
+          metalBuild = lib.mkOption {
+            type = lib.types.nullOr (lib.types.strMatching "[a-zA-Z0-9]+");
+            default = null;
+            description = "Optional Apple build ID for xcodebuild -downloadComponent.";
+          };
           metalHash = lib.mkOption {
             type = lib.types.nullOr lib.types.str;
             default = null;
@@ -24,7 +46,12 @@ let
         };
         config = lib.mkIf (cfg.enable && system == "aarch64-darwin") {
           ownPkgs.xcode-metal = {}: pkgs.callPackage ../pkgs/xcode-metal {
-            inherit (cfg) version metalVersion metalHash env;
+            inherit pins;
+            inherit (cfg) version metalVersion env;
+          };
+          apps.provision-xcode = {
+            type = "app";
+            program = "${provision}/bin/provision-xcode";
           };
           myDevShell.buildInputs = [ package ];
           # Replace the system Xcode hook only for a full Apple shell.
@@ -39,6 +66,10 @@ let
       };
   };
 in {
+  flake.templates.xcode-direnv = {
+    path = ../templates/xcode-direnv;
+    description = "Provision pinned Apple tools before loading a my-nix dev shell";
+  };
   flake.flakeModules = { inherit xcode; };
   imports = [ xcode ];
 }
