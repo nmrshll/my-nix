@@ -1,6 +1,10 @@
 with builtins; {
   config.perSystem = { pkgs, lib, config, ... }: {
 
+    # Legacy installers below. For a pinned dev shell see modules/xcode.nix
+    # and docs/xcode.md. The xar/pbzx prototype (e9d657c) tried extracting
+    # Xcode during a Nix build. The old nix-home notes report XIP extraction
+    # failed in the sandbox, but retain no error. An XIP alone lacks Metal.
     ownPkgs.xcode-xip = {}:
       let
         # downloaded from https://developer.apple.com/download/all/
@@ -23,6 +27,9 @@ with builtins; {
       in
       mkPkg { };
 
+    # 7fa5c3e moved expansion to the host. Adding the bundle works, but
+    # xcode-select changes the default for every repo and first-launch setup
+    # does not pin Metal. A computed store path also provides no GC root.
     ownPkgs.install-xcode = {}:
       let
         versions."26_2_Apple_silicon" = { };
@@ -70,6 +77,11 @@ with builtins; {
       in
       mkPkg { };
 
+    # 22de4b3 copied the bundle to /Applications. c15cf30 fixed a shell
+    # test and 9811c0e fixed command lookup, but activation still needed
+    # sudo (nix-home 79b73ab). This can replace an existing Xcode and its
+    # version check compares two active developer paths, not the desired
+    # store bundle. Never invoke it from the per-project module.
     ownPkgs.install-xcode-global = {}:
       let
         versions."26_2_Apple_silicon" = { };
