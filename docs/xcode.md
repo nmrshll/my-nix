@@ -45,13 +45,20 @@ nix develop
 ```
 
 For automatic provisioning, use [the direnv template](../templates/xcode-direnv/.envrc)
-as the consumer's `.envrc`. For an existing file, put the template's
-conditional block **before** `use flake`. Pass the same input overrides and
-evaluation flags to both calls. For a fresh repository with a local my-nix
-checkout, run `nix flake init -t ~/src/scripts/my-nix#xcode-direnv`, review
-the file and run `direnv allow`. The template watches Nix files and disables
-nix-direnv's stale shell fallback. A plain `use flake` cannot run a shell
-hook until after Nix has already tried to realise the required bundles.
+as the consumer's `.envrc`. For an existing file, replace `use flake .`
+with the template. Pass the same evaluation flags and input overrides to
+`nix eval` and `use_my_nix`. If overriding my-nix with a local directory,
+set the Bash variable `myNixDir` to that directory so hooks can watch it.
+For a fresh repository run `nix flake init -t ~/src/scripts/my-nix#xcode-direnv`,
+review the file and run `direnv allow`.
+
+The devShell module generates `myNixDirenv.<system>` without building the
+shell. Its Bash function watches project Nix files, runs the current system's
+`myDevShell.preShellHooks` in name order, then calls `use flake . "$@"`.
+Modules can register a hook under their own name, forward flags with `"$@"`
+and use `|| return 1` to stop on failure. The Xcode module registers its
+hook only on Apple silicon when enabled. It disables nix-direnv's stale
+shell fallback and provisions before Nix tries to realise the bundles.
 
 The app checks both exact Nix paths, tries configured substituters, then
 checks matching Xcode apps in `/Applications` and `~/Applications`. It

@@ -1,6 +1,21 @@
 with builtins; let
 
-  flakeModules.devShell = { ... }: {
+  flakeModules.devShell = { config, lib, ... }: {
+    # Generate only the startup script. Evaluating it must not build the shell.
+    flake.myNixDirenv = lib.mapAttrs (_: cfg:
+      builtins.toFile "my-nix-direnv.sh" ''
+        use_my_nix() {
+          local file
+          if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            while IFS= read -r -d "" file; do
+              watch_file "$file"
+            done < <(git ls-files -z --cached --others --exclude-standard '*.nix')
+          fi
+          ${lib.concatStringsSep "\n" (attrValues cfg.myDevShell.preShellHooks)}
+          use flake . "$@"
+        }
+      '') config.allSystems;
+
     # Deduplicate the exported module without colliding with the file that exports it.
     key = builtins.unsafeDiscardStringContext "${toString ./devshell.nix}#devShell";
     perSystem = { lib, pkgs, config, ... }: {
@@ -11,6 +26,11 @@ with builtins; let
             type = lib.types.listOf lib.types.package;
             default = (attrValues config.packages);
             description = "Packages to add to the dev shell environment.";
+          };
+          preShellHooks = lib.mkOption {
+            type = lib.types.attrsOf lib.types.lines;
+            default = { };
+            description = "Named Bash snippets run by direnv in name order before use flake. Forward Nix flags with \"$@\" and return on failure.";
           };
           shellHooks = lib.mkOption {
             type = lib.types.lazyAttrsOf (lib.types.oneOf [ lib.types.lines lib.types.str ]);

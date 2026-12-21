@@ -2,7 +2,7 @@
 let
   my = builtins.getFlake (toString ./..);
   eval = system: toolchain: settings:
-    (my.inputs.fp.lib.evalFlakeModule {
+    let result = (my.inputs.fp.lib.evalFlakeModule {
       inputs.self.outPath = ../.;
       inputs.self.inputs.nixpkgs = my.inputs.nixpkgs;
     } {
@@ -18,7 +18,8 @@ let
         xcode = settings;
         myDevShell.toolchain = toolchain;
       };
-    }).config.allSystems.${system};
+    }).config;
+    in result.allSystems.${system} // { helper = result.flake.myNixDirenv.${system}; };
   settings = {
     enable = true;
     version = "26.1";
@@ -38,10 +39,15 @@ assert !(builtins.tryEval unknown.myDevShell.shellHooks.xcode).success;
 assert builtins.isString unknown.apps.provision-xcode.program;
 assert !((apple "nixpkgs" {}).apps ? provision-xcode);
 assert !((eval "x86_64-linux" "nixpkgs" settings).apps ? provision-xcode);
+assert (apple "nixpkgs" {}).myDevShell.preShellHooks == {};
+assert (eval "x86_64-linux" "nixpkgs" settings).myDevShell.preShellHooks == {};
+assert scoped.myDevShell.preShellHooks ? xcode;
 assert !(scoped.myDevShell.shellHooks ? toolchain);
 assert builtins.match ".*xcode-env.*" full.myDevShell.shellHooks.toolchain != null;
 {
   inherit package;
+  inherit (scoped) helper;
+  disabledHelper = (apple "nixpkgs" {}).helper;
   scoped = scoped.devShells.default;
   full = full.devShells.default;
 }

@@ -53,6 +53,18 @@ let
             type = "app";
             program = "${provision}/bin/provision-xcode";
           };
+          myDevShell.preShellHooks.xcode = ''
+            if [[ -n "''${myNixDir:-}" ]]; then
+              watch_file "$myNixDir/modules/xcode.nix"
+              for file in "$myNixDir/pkgs/xcode-metal/"*; do
+                watch_file "$file"
+              done
+            fi
+            if declare -F nix_direnv_disallow_fallback >/dev/null; then
+              nix_direnv_disallow_fallback
+            fi
+            nix run "$@" .#provision-xcode -- --non-interactive >&2 || return 1
+          '';
           myDevShell.buildInputs = [ package ];
           # Replace the system Xcode hook only for a full Apple shell.
           # Keep the nixpkgs compiler and SDK together in mixed projects.
