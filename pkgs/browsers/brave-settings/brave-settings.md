@@ -4,6 +4,10 @@
 extension settings. Its shell launcher applies pending work before and after
 Brave runs; Home Manager also adds a wrapper for command-line extension flags.
 
+An optional `historyWorker` runs at both hooks when `history.json` exists
+in the settings directory. The worker checks profile availability and owns
+its queue. History failures leave extension updates and browser startup enabled.
+
 macOS needs a native URL handler at the bundle's registered executable path.
 A shell entry point can register while web URLs fall back to Safari. Simply
 execing a hidden native executable is also insufficient: the resulting

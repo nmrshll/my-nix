@@ -1,6 +1,9 @@
 # The App entry point stays alive while the real browser runs, so both hooks
 # execute without a polling worker. apply-pending rechecks processes and locks.
 apply_pending() {
+  if [[ -n ${BRAVE_HISTORY_WORKER:-} && -f "$BRAVE_SETTINGS_STATE_DIR/history.json" ]]; then
+    "$BRAVE_HISTORY_WORKER" || echo 'Brave history deletion remains queued.' >&2
+  fi
   [[ -f "$BRAVE_SETTINGS_STATE_DIR/pending.json" ]] || return 0
   if ! (
     umask 077

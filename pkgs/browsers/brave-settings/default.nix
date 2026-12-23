@@ -22,7 +22,7 @@
               python3 ${./test-brave-settings-launch.py} ${launcher}/bin/brave-settings-launch
               touch "$out"
             '';
-            wrapBrave = { brave, stateDir, dataDir }:
+            wrapBrave = { brave, stateDir, dataDir, historyWorker ? null }:
             # LaunchServices must see a native executable in the app bundle.
             # Shell wrappers can run Brave but are ineligible as URL handlers.
             brave.overrideAttrs (old: {
@@ -35,6 +35,7 @@
                   --set BRAVE_SETTINGS_SYNC ${runner}/bin/brave-settings-sync \
                   --set BRAVE_SETTINGS_STATE_DIR ${pkgs.lib.escapeShellArg stateDir} \
                   --set BRAVE_SETTINGS_DATA_DIR ${pkgs.lib.escapeShellArg dataDir} \
+                  ${pkgs.lib.optionalString (historyWorker != null) "--set BRAVE_HISTORY_WORKER ${pkgs.lib.getExe historyWorker}"} \
                   --set BRAVE_SETTINGS_BROWSER "$real"
               '';
               # Seal after stripping/fixups and after both the settings and

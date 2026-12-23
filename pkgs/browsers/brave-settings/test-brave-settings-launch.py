@@ -68,6 +68,15 @@ exit "${TEST_BROWSER_STATUS:-0}"
         self.assertEqual(self.events(), ["apply", "browser", "apply"])
         self.assertFalse(self.pending.exists())
 
+    def test_history_does_not_require_a_settings_snapshot(self):
+        history = self.cache / "history.json"
+        history.write_text("[]")
+        worker = self.root / "history worker"
+        self.write(worker, 'echo history >> "$TEST_TRACE"\nrm "$BRAVE_SETTINGS_STATE_DIR/history.json"')
+        result = self.run_browser(BRAVE_HISTORY_WORKER=str(worker), TEST_QUEUE_DURING_RUN="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.events(), ["history", "browser", "apply"])
+
     def test_browser_failure_still_runs_post_hook_and_preserves_status(self):
         result = self.run_browser(TEST_QUEUE_DURING_RUN="1", TEST_BROWSER_STATUS="17")
         self.assertEqual(result.returncode, 17)
