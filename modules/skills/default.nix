@@ -87,6 +87,7 @@ let
       };
 
       config = {
+        aiSkills.agentsMd.fragments.project-cache = lib.mkDefault ./project-cache.md;
         aiSkills.skills.feature-spec = ./feature-spec;
         perSystem = { pkgs, ... }:
           let

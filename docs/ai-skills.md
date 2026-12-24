@@ -114,3 +114,9 @@ registers skills also imports `ai-skills`, which contributes `feature-spec`.
 The Open Design skills come from the same MIT-licensed
 [upstream revision](https://github.com/opencoworkai/open-codesign/tree/b94d7156bf4aeb2c79892c91dc9934911a4e3741/apps/desktop/resources/templates/skills)
 that Home Manager exposes globally. Each copy includes its license.
+
+The default `project-cache` fragment directs agents to keep reproducible
+working files under the checkout's `.cache/` and register cleanup actions
+in `myDevShell.cleanups` when adding file producers. Projects can override
+`aiSkills.agentsMd.fragments.project-cache`. Existing pinned consumers
+receive this on their next shell entry after updating my-nix.
