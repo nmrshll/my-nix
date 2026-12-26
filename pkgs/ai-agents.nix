@@ -1,6 +1,9 @@
 with builtins; {
   config.perSystem = { pkgs, l, lib, system, ... }: {
 
+    # Missing from both pinned nixpkgs inputs.
+    ownPkgs.flawless-ui-ux = {}: pkgs.callPackage ./flawless-ui-ux/package.nix { };
+
     ownPkgs.freebuff-desktop = {}:
       if system != "aarch64-darwin" then null
       else pkgs.callPackage ./freebuff-desktop/package.nix { };

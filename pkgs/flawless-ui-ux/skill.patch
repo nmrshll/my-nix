@@ -1,0 +1,21 @@
+--- a/skills/flawless-ui-ux/SKILL.md
++++ b/skills/flawless-ui-ux/SKILL.md
+@@ -70 +70 @@
+-When the CLI can cover the target, read [Executable inspection](references/inspection.md) and use an available runner. Resolve the installed executable, known checkout or package runner rather than assuming it is on PATH. Keep the project and server pairing explicit. Inspect evidence and incomplete coverage, correct authorized issues, and verify the same scope. An absent target is not a successful repair.
++When the CLI can cover the target, read [Executable inspection](references/inspection.md) and use the project Nix shell’s flawless-ui-ux command. Keep the project and server pairing explicit. Inspect evidence and incomplete coverage, correct authorized issues, and verify the same scope. An absent target is not a successful repair.
+--- a/skills/flawless-ui-ux/references/inspection.md
++++ b/skills/flawless-ui-ux/references/inspection.md
+@@ -3 +3 @@
+-Use the CLI when its executable, package runner, or checkout is available. Its install operation copies the bundled agent instructions; running context, inspect, or verify does not install the skill. Do not change installation or dependencies during a review unless authorized. Otherwise use available host tools and state which checks remain unperformed.
++Use the Nix development shell’s flawless-ui-ux command. Never install or update the skill, CLI or browser during inspection.
+@@ -5 +5 @@
+-Replace `flawless-ui-ux` below with `node /known/checkout/bin/flawless-ui-ux.js` when using a checkout. Use the actual project, running server URL/port, and affected sources:
++Run from the project root. Use the actual project, server URL and sources. Create .cache/flawless-ui-ux/ first and choose fresh output names for each run. Keep generated reports and captures there.
+@@ -9,2 +9,2 @@
+-flawless-ui-ux inspect --project /project --source src/App.tsx --url http://localhost:5173 --output /artifacts/new-run --format json
+-flawless-ui-ux verify /artifacts/new-run/run.json --output /artifacts/new-verification --format json
++flawless-ui-ux inspect --project /project --source src/App.tsx --url http://localhost:5173 --output .cache/flawless-ui-ux/new-run --format json
++flawless-ui-ux verify .cache/flawless-ui-ux/new-run/run.json --output .cache/flawless-ui-ux/new-verification --format json
+@@ -33 +33 @@
+-Check the task's installed tools and project scripts first. Use a known local executable or package runner if present; a checkout can run with Node as shown above. A failed bare command proves only that this shell did not resolve the name. Do not repeatedly try nonexistent PATH commands or install a second copy during a review. If package execution would download code, follow the host's network and authorization rules. Use the current supported package, not an unrelated global copy whose behavior is unknown.
++If the command is missing from PATH, use `nix develop --command flawless-ui-ux` in the trusted project. If unavailable, use host tools and report missing checks. Do not fetch a package with a package runner.
