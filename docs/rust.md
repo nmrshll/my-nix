@@ -1,5 +1,10 @@
 # Rust development shells
 
+The `rust` module keeps the base skill installer and supplies no UI skills.
+For GPUI applications, `inputs.my-nix.flakeModules.gpui` imports `rust`
+and [shared UI guidance](ai-skills.md) and registers both GPUI skills.
+Existing local skill copies remain in place when a declaration is removed.
+
 Projects that import the Rust flake module get Kache by default. Set
 `perSystem.rust.kache.enable = false;` in a consumer flake to disable it.
 Kache shares compiler artifacts across worktrees through

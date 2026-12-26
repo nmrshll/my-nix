@@ -177,34 +177,48 @@ PY
   flakeModules = {
     ai-skills = aiSkills;
 
-    frontend = {
+    ui = { lib, ... }: {
       imports = [ (bundle [
         "accessibility-states"
         "app-shell-navigation"
         "artifact-composition" # Required by navigation and chart rendering.
-        "chart-rendering"
         "cjk-typography"
         "craft-polish"
-        "data-viz-recharts"
-        "design-reference-to-html"
         "design-system-baton"
         "empty-states"
         "form-layout"
-        "frontend-design-anti-slop"
         "loading-skeleton"
+        "responsive-layout"
+        "surface-elevation"
+        "ui-design-system"
+      ]) ];
+      aiSkills.agentsMd.fragments.ui = lib.mkDefault ''
+        ## UI implementation
+
+        Follow the target application's renderer and design system. In shared
+        UI skills, HTML, CSS and JSX examples illustrate browser implementations.
+        For native views, use the toolkit's controls, layout, focus management,
+        accessibility semantics and motion preferences. Check the result in
+        the target application.
+      '';
+    };
+
+    frontend = {
+      imports = [ (bundle [
+        "chart-rendering"
+        "data-viz-recharts"
+        "design-reference-to-html"
+        "frontend-design-anti-slop"
         "mobile-mock"
         "product-web-app"
         "product-website"
-        "responsive-layout"
         "static-website-ui"
-        "surface-elevation"
-        "ui-design-system"
       ]) ];
       aiSkills.skills.stageshow = pkgs: "${pkgs.own.stageshow}/stageshow";
     };
     artifact-design = bundle [ "artifact-composition" "pitch-deck" ];
     git-xet = bundle [ "huggingface-git-xet" ];
-    gpui = bundle [ "gpui-async" ];
+    gpui = bundle [ "gpui" "gpui-async" ];
   };
 in
 {

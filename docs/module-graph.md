@@ -21,9 +21,11 @@ are some of the important paths through it.
 | Import | What it brings in |
 | --- | --- |
 | `web` | [Web tooling](web.md), the Zellij launcher helper, Bash fragments, the package group for Flawless UI/UX and the skill installer |
-| `frontend` | [Frontend skills](ai-skills.md), the package group for Stageshow and the same installer |
+| `ui` | [Shared UI skills](ai-skills.md) and the skill installer |
+| `frontend` | `ui`, browser skills and the package group for Stageshow |
+| `gpui` | `ui`, `rust` and both GPUI skills |
 | `ai-skills` | Development shell and skill synchronization |
-| `rust` | Programming packages, Rust overlay, editor settings options and existing Rust skills |
+| `rust` | Programming packages, Rust overlay, editor settings options and the base skill installer |
 | `solana` | The shared Rust overlay and its own tools and skills |
 | `ownPkgs_*` | Package collector, overlay and package export options |
 | `cli-tools` | The launcher helper plus CLI tools and the dotenv hook |

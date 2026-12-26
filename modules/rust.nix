@@ -1,10 +1,6 @@
 # thisFlake:
 with builtins; let
   flakeModules.rust = part@{ self, ... }: {
-    aiSkills.skills = {
-      gpui = ./skills/gpui;
-      gpui-async = ./skills/gpui-async;
-    };
     perSystem = { pkgs, config, l, lib, bash, ... }:
       with builtins; let
         isDarwin = pkgs.stdenv.hostPlatform.isDarwin;

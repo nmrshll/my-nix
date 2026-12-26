@@ -14,8 +14,9 @@ let
     ownPkgsBase = [ "exposePkgs" ];
     devShell = [ "myLib" ];
     ai-skills = [ "devShell" ];
-    frontend = [ "ai-skills" "ownPkgs_aiAgents" ];
-    gpui = [ "ai-skills" ];
+    ui = [ "ai-skills" ];
+    frontend = [ "ui" "ownPkgs_aiAgents" ];
+    gpui = [ "ui" "rust" ];
     artifact-design = [ "ai-skills" ];
     git-xet = [ "ai-skills" ];
     git = [ "ai-skills" "bash" "exposePkgs" ];

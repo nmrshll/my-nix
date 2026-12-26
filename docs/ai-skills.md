@@ -25,18 +25,36 @@ aiSkills.skills.flawless-ui-ux = pkgs:
 ```
 
 In my-nix the local sources and the module live together in `modules/skills/`: one
-`default.nix` declares `ai-skills` and the bundles (`frontend`,
+`default.nix` declares `ai-skills` and the bundles (`ui`, `frontend`,
 `artifact-design`, `git-xet`, `gpui`), and each skill is a directory beside
 it.
 
-## Frontend and web
+## Choosing UI skills
 
-The two modules are independent. Import either or both.
+Import the most specific module for each target. The [module graph](module-graph.md)
+shares one copy of `ui` across browser and native targets.
 
 | Module | What it adds |
 | --- | --- |
-| `flakeModules.frontend` | Design skills including [Stageshow](https://github.com/benjitaylor/skills/tree/299140fafd08df55a9c234e610c3f64af3f45531/stageshow) for product illustrations and animated UI demos |
+| `flakeModules.ui` | Design systems, composition, navigation, responsive layout, accessibility, CJK typography, forms, empty and loading states, elevation and polish |
+| `flakeModules.gpui` | `ui`, the Rust environment, and both `gpui` and `gpui-async` |
+| `flakeModules.frontend` | `ui` plus browser design, chart rendering, HTML, mobile mockups, web apps and sites, including [Stageshow](https://github.com/benjitaylor/skills/tree/299140fafd08df55a9c234e610c3f64af3f45531/stageshow) for product illustrations and animated UI demos |
 | [`flakeModules.web`](web.md) | Node, a package manager, web scripts and the Flawless UI/UX skill and CLI |
+
+For a native GPUI app, import `inputs.my-nix.flakeModules.gpui` alone.
+For a project with native and browser targets, use
+
+```nix
+imports = with inputs.my-nix.flakeModules; [ gpui frontend web ];
+```
+
+The `ui` module supplies a default `aiSkills.agentsMd.fragments.ui` hint
+to use the target renderer's controls and layout when adapting examples.
+The shared guides retain their upstream web examples. Neither `ui` nor
+`gpui` enables the web toolchain. The `frontend` and `web` modules remain
+independent.
+
+## Stageshow
 
 Stageshow shares one set of upstream examples, references, assets and
 filming scripts. Its entry point follows the target app's framework and
@@ -160,9 +178,11 @@ registers skills also imports `ai-skills`, which contributes `feature-spec`.
 | --- | --- |
 | `git` | `changelog`, `commit-messages` |
 | `git-xet` | `huggingface-git-xet`, with references, scripts and tests |
-| `frontend` | UI design, responsive layout, accessibility, static websites and chart rendering |
+| `ui` | Shared interface design and interaction guidance |
+| `frontend` | `ui` plus browser skills and Stageshow |
+| `web` | Flawless UI/UX and its CLI |
 | `artifact-design` | `artifact-composition`, `pitch-deck` |
-| `gpui` | `gpui-async` |
+| `gpui` | `ui` plus `gpui` and `gpui-async` |
 | `solana` | `anchor-test-surfpool`, `litesvm-test-setup` |
 
 The Open Design skills come from the same MIT-licensed

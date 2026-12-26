@@ -22,7 +22,19 @@ let
   compat = per (essentials ++ explicit ++ [ m.ownPkgs2 m.cli-tools ]);
   webOnly = per [ m.web { perSystem.web.apps.demo.dir = "demo"; } ];
   frontendOnly = eval [ m.frontend ];
-  rust = per [ m.rust ];
+  rustOnly = eval [ m.rust ];
+  rust = rustOnly.allSystems.${system};
+  uiOnly = eval [ m.ui ];
+  gpuiOnly = eval [ m.gpui ];
+  mixed = eval [ m.frontend m.gpui m.ui m.rust ];
+  skillNames = cfg: builtins.attrNames cfg.aiSkills.skills;
+  expected = cfg: additions: builtins.sort builtins.lessThan (skillNames cfg ++ additions);
+  nativeSkills = [ "gpui" "gpui-async" ];
+  browserSkills = [
+    "chart-rendering" "data-viz-recharts" "design-reference-to-html"
+    "frontend-design-anti-slop" "mobile-mock" "product-web-app"
+    "product-website" "stageshow" "static-website-ui"
+  ];
   collector = per [ m.ownPkgsBase {
     perSystem = { pkgs, ... }: {
       ownPkgs.unsupported = { }: null;
@@ -54,6 +66,22 @@ let
     minimal-web = singleInstaller minimal && minimal.ownPkgs ? flawless-ui-ux
       && builtins.isString minimal.devShells.default.drvPath
       && !(minimal.myDevShell.shellHooks ? configure-editors);
+    ui-alone = skillNames uiOnly == expected (eval [ m.ai-skills ]) [
+      "accessibility-states" "app-shell-navigation" "artifact-composition"
+      "cjk-typography" "craft-polish" "design-system-baton" "empty-states"
+      "form-layout" "loading-skeleton" "responsive-layout" "surface-elevation"
+      "ui-design-system"
+    ] && !(uiOnly.allSystems.${system} ? web) && !(uiOnly.allSystems.${system} ? rust);
+    frontend-skills = skillNames frontendOnly == expected uiOnly browserSkills;
+    rust-no-ui = skillNames rustOnly == skillNames (eval [ m.ai-skills ]);
+    gpui-alone = skillNames gpuiOnly == expected uiOnly nativeSkills
+      && gpuiOnly.allSystems.${system} ? rust
+      && !(gpuiOnly.allSystems.${system} ? web)
+      && singleInstaller gpuiOnly.allSystems.${system};
+    mixed-ui = skillNames mixed == expected frontendOnly nativeSkills
+      && singleInstaller mixed.allSystems.${system}
+      && once "## UI implementation" mixed.aiSkills.agentsMd.fragments.ui
+      && overlays mixed.allSystems.${system} == overlays rust;
     frontend-alone = frontendOnly.aiSkills.skills ? stageshow
       && !(frontendOnly.aiSkills.skills ? flawless-ui-ux)
       && singleInstaller frontendOnly.allSystems.${system}
