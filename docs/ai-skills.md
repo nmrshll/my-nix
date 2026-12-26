@@ -13,7 +13,18 @@ A skill source is a directory containing `SKILL.md` and any supporting files.
 Track those files in Git so Nix includes them in the flake source. Use a
 distinct name for each skill contributed by a module.
 
-In my-nix the sources and the module live together in `modules/skills/`: one
+For a skill bundled with a package, supply a function that takes the
+system's `pkgs` and returns the skill directory as a store path string.
+The installer checks for `SKILL.md` when it runs, so evaluation never
+needs to build the package. For example, the [web module](web.md) uses
+
+```nix
+aiSkills.skills.flawless-ui-ux = pkgs:
+  let cli = pkgs.own.flawless-ui-ux;
+  in "${cli}/${cli.skillDir}";
+```
+
+In my-nix the local sources and the module live together in `modules/skills/`: one
 `default.nix` declares `ai-skills` and the bundles (`frontend`,
 `artifact-design`, `git-xet`, `gpui`), and each skill is a directory beside
 it.

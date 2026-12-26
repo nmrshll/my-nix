@@ -14,13 +14,6 @@ let
       cfg = config.aiSkills;
       skillDirectory = lib.types.addCheck lib.types.path
         (source: builtins.pathExists (source + "/SKILL.md"));
-      copyCommands = lib.mapAttrsToList
-        (name: source:
-          if builtins.match "[a-z0-9][a-z0-9_-]*" name == null then
-            throw "aiSkills.skills: invalid skill directory name ${builtins.toJSON name}"
-          else
-            "install_skill ${lib.escapeShellArg name} ${lib.escapeShellArg "${source}"}")
-        cfg.skills;
       normalizeFragment = name: value:
         let
           content = if builtins.isPath value then builtins.readFile value else value;
@@ -75,13 +68,15 @@ let
           };
         };
         skills = lib.mkOption {
-          type = lib.types.attrsOf skillDirectory;
+          type = lib.types.attrsOf (lib.types.either skillDirectory (lib.types.functionTo lib.types.str));
           default = { };
           example = lib.literalExpression "{ review = ./skills/review; }";
           description = ''
             Skill directories contributed by this flake or its modules. Each
-            directory must contain SKILL.md. Keys are destination names under
-            .agents/skills and use lowercase letters, digits, hyphens and underscores.
+            directory must contain SKILL.md. For packaged skills, supply a
+            function from pkgs to a store path string resolved per system.
+            Keys are destination names under .agents/skills and use lowercase
+            letters, digits, hyphens and underscores.
           '';
         };
       };
@@ -93,7 +88,16 @@ let
           let
             flakeHash = builtins.hashFile "sha256" (self.outPath + "/flake.nix");
             python = pkgs.python3.withPackages (ps: [ ps.pyyaml ps.tomlkit ]);
-            skillSources = lib.escapeShellArgs (map (source: "${source}") (builtins.attrValues cfg.skills));
+            # Keep package outputs lazy until the installer is built.
+            sources = lib.mapAttrs (_: source: if lib.isFunction source then source pkgs else source) cfg.skills;
+            copyCommands = lib.mapAttrsToList
+              (name: source:
+                if builtins.match "[a-z0-9][a-z0-9_-]*" name == null then
+                  throw "aiSkills.skills: invalid skill directory name ${builtins.toJSON name}"
+                else
+                  "install_skill ${lib.escapeShellArg name} ${lib.escapeShellArg "${source}"}")
+              sources;
+            skillSources = lib.escapeShellArgs (map (source: "${source}") (builtins.attrValues sources));
             fragmentsFile = pkgs.writeText "agents-md-fragments.json"
               (builtins.toJSON (builtins.mapAttrs normalizeFragment cfg.agentsMd.fragments));
             agentsSync = if cfg.agentsMd.enable && cfg.agentsMd.fragments != { } then ''
@@ -118,6 +122,10 @@ let
               duplicates=$(${python}/bin/python3 ${../sync-codex-skills.py} --identical-sources ${skillSources})
 
               install_skill() (
+                if [ ! -f "$2/SKILL.md" ]; then
+                  echo "ai-skills: missing $2/SKILL.md" >&2
+                  exit 1
+                fi
                 dest="$skills_dir/$1"
                 if [ -e "$dest" ] || [ -L "$dest" ]; then
                   exit 0

@@ -11,7 +11,21 @@
 # these scripts are the generic operations.
 { l, self, ... }:
 with builtins; let
-  flakeModules.web = { lib, ... }: {
+  flakeModules.web = { lib, config, ... }: let
+    skillsEnabled = config.aiSkills.enable;
+  in {
+    imports = [ (import ./skills/default.nix).flake.flakeModules.ai-skills ];
+    aiSkills.skills.flawless-ui-ux = pkgs:
+      let cli = pkgs.own.flawless-ui-ux;
+      in "${cli}/${cli.skillDir}";
+    aiSkills.agentsMd.fragments.flawless-ui-ux = lib.mkDefault ''
+      ## Web interface design
+
+      For UI design and review, use the flawless-ui-ux skill in
+      `.agents/skills/flawless-ui-ux/SKILL.md` or its installed global copy.
+      The project development shell provides the `flawless-ui-ux` CLI.
+    '';
+
     perSystem = { pkgs, lib, config, bash, l, ... }:
       let
         cfg = config.web;
@@ -397,7 +411,34 @@ with builtins; let
           };
         };
 
-        config = {
+        config = lib.mkMerge [
+        (lib.mkIf skillsEnabled {
+          myDevShell = {
+            buildInputs = [ pkgs.own.flawless-ui-ux ];
+            shellHooks.flawless-ui-ux = ''
+              if [ -z "''${FLAWLESS_BROWSER_EXECUTABLE:-}" ]; then
+                for flawless_browser in "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser" \
+                  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
+                  chromium chromium-browser brave-browser google-chrome; do
+                  if command -v "$flawless_browser" >/dev/null 2>&1; then
+                    export FLAWLESS_BROWSER_EXECUTABLE="$(command -v "$flawless_browser")"
+                    break
+                  fi
+                done
+                unset flawless_browser
+              fi
+            '';
+            cleanups.flawless-ui-ux = {
+              script = ''
+                root=$(git rev-parse --show-toplevel) || exit 1
+                if [ ! -L "$root/.cache" ]; then
+                  rm -rf -- "$root/.cache/flawless-ui-ux"
+                fi
+              '';
+            };
+          };
+        })
+        {
           web.appNames = appNames;
           web.ports = resolvedPorts;
 
@@ -458,7 +499,8 @@ with builtins; let
           };
 
           expose.packages = scripts;
-        };
+        }
+        ];
       };
   };
 

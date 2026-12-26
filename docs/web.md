@@ -13,6 +13,34 @@ expect, and a set of `web-*` scripts. Repo-specific `dev`, `build` and zellij
 scripts keep their names: those encode project ordering (Rust API + Vite
 together, a filtered app), while these are the generic operations.
 
+## UI design and inspection
+
+On shell entry the [skill installer](ai-skills.md) makes Flawless UI/UX
+available under `.agents/skills/flawless-ui-ux/` and adds a discovery
+hint to the managed project instructions. Identical global skills are
+reused and existing local copies are preserved. The separate `frontend`
+bundle is optional. Set `aiSkills.enable = false;` to disable skill sync
+and omit the CLI and its shell hooks.
+
+All agents share the same Nix-packaged CLI. Start the agent in the shell
+or use `nix develop --command flawless-ui-ux --version` from the project.
+The shell respects `FLAWLESS_BROWSER_EXECUTABLE`, then looks for Brave
+or Chrome on macOS and Chromium-based browsers on PATH. With no browser,
+source and context checks still work. No browser download is required
+for shell entry.
+
+For a running local app, use its actual URL and fresh output directories.
+
+```sh
+mkdir -p .cache/flawless-ui-ux
+flawless-ui-ux inspect --url http://localhost:5173 --output .cache/flawless-ui-ux/before
+flawless-ui-ux verify .cache/flawless-ui-ux/before/run.json --output .cache/flawless-ui-ux/after
+```
+
+Reports and screenshots can contain private data. Reserve
+`.cache/flawless-ui-ux/` for generated inspection artifacts. The shell's
+`cleanup` command removes that directory.
+
 ## Options
 
 | Option | Default | Purpose |

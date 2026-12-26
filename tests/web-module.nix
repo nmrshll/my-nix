@@ -2,14 +2,20 @@
 let
   my = builtins.getFlake (toString ./..);
 
-  eval = modules: (flake-parts.lib.evalFlakeModule {
+  evalWith = modules: (flake-parts.lib.evalFlakeModule {
     inputs.self.outPath = ../.;
     inputs.self.inputs.nixpkgs = my.inputs.nixpkgs;
   } {
     # `web` is opt-in by import, exactly as a consumer would add it.
-    imports = builtins.attrValues my.flakeModuleGroups.essentials ++ [ my.flakeModules.web ] ++ modules;
+    imports = builtins.attrValues my.flakeModuleGroups.essentials ++ modules;
     systems = [ "aarch64-darwin" ];
   }).config;
+
+  eval = modules: evalWith ([ my.flakeModules.web ] ++ modules);
+  withoutWeb = evalWith [ my.flakeModules.frontend ];
+  combined = eval [ my.flakeModules.frontend ];
+  disabled = (eval [{ aiSkills.enable = false; }]).allSystems.aarch64-darwin.myDevShell;
+  cliCount = shell: lib.count (pkg: (pkg.pname or "") == "flawless-ui-ux") shell.buildInputs;
 
   configured = eval [{
     perSystem.web.apps = {
@@ -52,6 +58,22 @@ let
   bunCodegenScript = readScript bunSystem.expose.packages "web-codegen";
 
   checks = {
+    web-skill = configured.aiSkills.skills ? flawless-ui-ux
+      && configured.aiSkills.agentsMd.fragments ? flawless-ui-ux
+      && lib.hasInfix "install-ai-skills" system.myDevShell.scripts.sync-ai-skills;
+    web-cli = cliCount system.myDevShell == 1
+      && system.myDevShell.shellHooks ? flawless-ui-ux
+      && system.myDevShell.cleanups ? flawless-ui-ux;
+    frontend-only = !(withoutWeb.aiSkills.skills ? flawless-ui-ux)
+      && cliCount withoutWeb.allSystems.aarch64-darwin.myDevShell == 0;
+    frontend-with-web = combined.aiSkills.skills ? flawless-ui-ux
+      && combined.aiSkills.skills ? static-website-ui
+      && cliCount combined.allSystems.aarch64-darwin.myDevShell == 1;
+    skills-disabled = cliCount disabled == 0
+      && !(disabled.shellHooks ? ai-skills)
+      && !(disabled.shellHooks ? flawless-ui-ux)
+      && !(disabled.cleanups ? flawless-ui-ux);
+
     scripts-installed = builtins.all (n: builtins.elem n scriptNames)
       [ "web-install" "web-codegen" "web-typecheck" "web-build" "web-check" "web-dev" "web-all" "web-ports" "web-stop" ];
 
