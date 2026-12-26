@@ -3,6 +3,7 @@
 let
   inherit (my.inputs.nixpkgs) lib;
   m = my.flakeModules;
+  ns = my.modules;
   essentials = builtins.attrValues my.flakeModuleGroups.essentials;
   eval = imports: (my.inputs.fp.lib.evalFlakeModule {
     inputs.self.outPath = ../.;
@@ -33,6 +34,13 @@ let
   mixed = eval (allTargets ++ [ m.frontend m.ui ]);
   automatic = eval allTargets;
   webBase = eval [ m.web ];
+  targets = [ ns.rust.gpui ns.web.astro ns.web.solidjs ns.web.react ns.web.playwright ];
+  namespaced = eval targets;
+  both = eval (targets ++ targets ++ allTargets ++ [
+    ns.ui.default ns.ui.frontend m.frontend { web.playwright.enable = true; }
+  ]);
+  skipsDownload = imports:
+    ((per imports).myDevShell.env.PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD or null) == "1";
   skillNames = cfg: builtins.attrNames cfg.aiSkills.skills;
   expected = cfg: additions: builtins.sort builtins.lessThan (skillNames cfg ++ additions);
   nativeSkills = [ "gpui" "gpui-async" ];
@@ -64,6 +72,35 @@ let
         && (!(m ? ${name}) || m.${name}.key == key)
         && (!(my.flakeModuleGroups.utils ? ${name}) || my.flakeModuleGroups.utils.${name}.key == key)
     ) (builtins.attrNames my.flakeModuleGroups.essentials);
+    namespace-aliases = ns.web.default.key == m.web.key
+      && ns.rust.default.key == m.rust.key && ns.ui.default.key == m.ui.key
+      && ns.ui.frontend.key == m.frontend.key
+      && ns.ui.artifact-design.key == m.artifact-design.key
+      && ns.referenceDocs.key == m.referenceDocs.key;
+    namespace-frameworks = lib.all (name:
+      let cfg = eval [ ns.web.${name} ];
+      in cfg.web.${name}.enable && skillNames cfg == expected frontendOnly [ "flawless-ui-ux" ]
+        && cfg.aiSkills.agentsMd.fragments ? ${name}
+        && skipsDownload [ ns.web.${name} ]
+    ) frameworks;
+    namespace-gpui = let cfg = eval [ ns.rust.gpui ]; in
+      cfg.rust.gpui.enable && skillNames cfg == skillNames gpuiOnly
+      && !(cfg.allSystems.${system} ? web);
+    namespace-mixed = skillNames namespaced == skillNames automatic
+      && skillNames both == skillNames automatic
+      && both.aiSkills.agentsMd.fragments == automatic.aiSkills.agentsMd.fragments
+      && singleInstaller both.allSystems.${system}
+      && packages both.allSystems.${system} == packages automatic.allSystems.${system}
+      && overlays both.allSystems.${system} == overlays automatic.allSystems.${system};
+    namespace-override = skillNames (eval [ ns.web.astro { web.astro.enable = false; } ])
+      == skillNames webBase;
+    playwright-defaults = !webBase.web.playwright.enable && skipsDownload [ ns.web.default ]
+      && !(skipsDownload [ ns.web.playwright ])
+      && !(skipsDownload [ m.web { web.playwright.enable = true; } ])
+      && skillNames (eval [ ns.web.playwright ]) == skillNames webBase;
+    playwright-chrome = skipsDownload [ ns.web.playwright { web.playwright.browser = "chrome"; } ];
+    playwright-legacy = !(skipsDownload [ m.web { perSystem.web.skipPlaywrightBrowserDownload = false; } ])
+      && skipsDownload [ ns.web.playwright { perSystem.web.skipPlaywrightBrowserDownload = true; } ];
     package-outputs = builtins.attrNames collector.expose.packages.own == [ "available" ];
     bin-standalone = lib.hasSuffix "/bin/nbuild" (per [ m.nix ]).bin.nbuild;
     web-alone = webOnly.ownPkgs ? flawless-ui-ux

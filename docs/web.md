@@ -5,7 +5,7 @@ Import the module explicitly. It does **not** register itself in the
 the same opt-in-by-import shape as `rust.nix`:
 
 ```nix
-imports = [ inputs.my-nix.flakeModules.web ];
+imports = [ inputs.my-nix.modules.web.default ];
 ```
 
 It contributes one Node, one package manager, the environment Vite/Astro/Panda
@@ -19,21 +19,39 @@ overlay, skill installer and Zellij helper. A minimal web shell can omit
 
 ## Frameworks
 
-Set the framework switches at the flake level alongside `imports`.
+Select frameworks with [namespaced imports](module-graph.md).
 The checkout shares one set of skills across all systems.
 
 ```nix
-imports = [ inputs.my-nix.flakeModules.web ];
-web.astro.enable = true;
-web.solidjs.enable = true;
+imports = with inputs.my-nix.modules; [ web.astro web.solidjs ];
 perSystem.web.apps.site = { dir = "."; port = 4321; };
 ```
 
-Each of `web.astro.enable`, `web.solidjs.enable` and `web.react.enable`
+The original `flakeModules.web` import also works. Each of `web.astro.enable`, `web.solidjs.enable` and `web.react.enable`
 defaults to false. Enable any combination for framework-specific AGENTS.md
 guidance and the shared UI and frontend skills, including Stageshow.
 The project package manager still owns framework dependencies.
 Import `frontend` directly for browser skills without a framework selection.
+
+## Playwright
+
+By default the web shell exports `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1`.
+Import `inputs.my-nix.modules.web.playwright` to allow bundled Chromium
+downloads. This is equivalent to importing `flakeModules.web` and setting
+`web.playwright.enable = true;`. It works without enabling frontend skills.
+
+For a suite configured with `channel: "chrome"`, use
+
+```nix
+imports = [ inputs.my-nix.modules.web.playwright ];
+web.playwright.browser = "chrome";
+```
+
+The flake-level browser choice controls the download policy only.
+`"chromium"` (default when enabled) leaves the skip variable unset by the
+module. `"chrome"` sets it to `1`. The project supplies Playwright, installs
+any needed browsers and selects the launch channel in its test configuration.
+An explicit `perSystem.web.skipPlaywrightBrowserDownload` still takes precedence.
 
 ## UI design and inspection
 
@@ -72,7 +90,7 @@ Reports and screenshots can contain private data. Reserve
 | `web.packageManagerPackage` | nixpkgs package for that manager | Override the binary/version |
 | `web.frozenLockfile` | `false` | `--frozen-lockfile` on installs (turn on in CI) |
 | `web.managePackageManagerVersions` | `false` | Let pnpm download the `packageManager` version |
-| `web.skipPlaywrightBrowserDownload` | `true` | Export `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` |
+| `web.skipPlaywrightBrowserDownload` | `true` unless bundled Chromium is enabled | Export `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD` |
 | `web.extraPackages` | `[ ]` | Additional toolchain packages |
 | `web.apps` | `{ }` | Named apps: `{ dir; port ? null; }` |
 | `web.portHashSeed` | `""` | Seed for the port hash; empty uses package.json `name` |

@@ -12,11 +12,23 @@
 with builtins; let
   flakeModules.web = { lib, config, self, ... }: let
     skillsEnabled = config.aiSkills.enable;
+    playwright = config.web.playwright;
   in {
     options.web = {
       astro.enable = lib.mkEnableOption "Astro guidance and frontend skills";
       solidjs.enable = lib.mkEnableOption "SolidJS guidance and frontend skills";
       react.enable = lib.mkEnableOption "React guidance and frontend skills";
+      playwright = {
+        enable = lib.mkEnableOption "Playwright browser download configuration";
+        browser = lib.mkOption {
+          type = lib.types.enum [ "chromium" "chrome" ];
+          default = "chromium";
+          description = ''
+            Allow bundled Chromium downloads or skip them for system Chrome.
+            The test suite selects the actual browser and channel.
+          '';
+        };
+      };
     };
 
     config.aiSkills.bundles = lib.mkIf
@@ -367,11 +379,11 @@ with builtins; let
           };
           skipPlaywrightBrowserDownload = lib.mkOption {
             type = lib.types.bool;
-            default = true;
+            default = !playwright.enable || playwright.browser == "chrome";
+            defaultText = lib.literalExpression ''!web.playwright.enable || web.playwright.browser == "chrome"'';
             description = ''
-              Export `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`. Every suite here uses
-              `channel: 'chrome'`, so Playwright's own browser bundle is wasted
-              disk.
+              Export `PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD`. An explicit per-system
+              value overrides the flake-level Playwright download policy.
             '';
           };
           extraPackages = lib.mkOption {

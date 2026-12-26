@@ -77,10 +77,20 @@ let
        else if builtins.elem name path then throw "Circular my-nix dependency: ${trace}"
        else builtins.all (check (path ++ [ name ])) (dependencies name);
 
+  moduleKey = name: builtins.unsafeDiscardStringContext "${toString ./.}#${name}";
   modules = lib.mapAttrs (name: body: {
-    key = builtins.unsafeDiscardStringContext "${toString ./.}#${name}";
+    key = moduleKey name;
     imports = map (dep: modules.${dep}) (dependencies name) ++ [ body ];
   }) definitions;
+  # These entry points are for consumers only. Importing every specialization
+  # in the publishing flake would turn on all framework options by default.
+  namespace = parent: features: {
+    default = modules.${parent};
+  } // lib.genAttrs features (feature: {
+    key = moduleKey "${parent}.${feature}";
+    imports = [ modules.${parent} ];
+    config.${parent}.${feature}.enable = lib.mkDefault true;
+  });
   select = names: builtins.intersectAttrs names modules;
   withInputs = names: select names // { inherit (modules) exposeInputs; };
   groups = {
@@ -90,6 +100,14 @@ let
 in
 assert builtins.all (check [ ]) (builtins.attrNames (definitions // requires));
 {
+  modules = removeAttrs (select public) [ "frontend" "artifact-design" ] // {
+    web = namespace "web" [ "astro" "solidjs" "react" "playwright" ];
+    rust = namespace "rust" [ "gpui" ];
+    ui = {
+      default = modules.ui;
+      inherit (modules) frontend artifact-design;
+    };
+  };
   flakeModules = select public // { essentials = groups.essentials; };
   flakeModuleGroups = groups;
   templates = collect (part: part.templates or { });

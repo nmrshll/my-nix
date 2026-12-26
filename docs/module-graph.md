@@ -1,19 +1,38 @@
 # Composing flake modules
 
-Import the modules a project needs. For example, a web app can use
+Use `inputs.my-nix.modules` to select tools and frameworks in a flake-parts
+project. For a GPUI app with an Astro site, SolidJS islands and tests
+using an installed Chrome browser, use
 
 ```nix
-imports = with inputs.my-nix.flakeModules; [ web frontend ];
+imports = with inputs.my-nix.modules; [
+  rust.gpui
+  web.astro
+  web.solidjs
+  web.playwright
+  referenceDocs
+];
+web.playwright.browser = "chrome";
 ```
 
-With a normal flake-parts setup, a `nixpkgs` input and a declared
-`systems` list, this is enough to get both the web tools and frontend
-skills. The shared skill installer, package overlay and development shell
-are each registered once. Either module also works alone. A consumer that
-already includes `builtins.attrValues inputs.my-nix.flakeModuleGroups.essentials`
-can keep doing so.
+| Under `inputs.my-nix.modules` | Available imports |
+| --- | --- |
+| `web` | `default`, `astro`, `solidjs`, `react`, `playwright` |
+| `rust` | `default`, `gpui` |
+| `ui` | `default`, `frontend`, `artifact-design` |
 
-## Dependencies
+Use `web.default` or `rust.default` for the base toolchain alone.
+Each specialization imports that same base and sets its flake-level
+`.enable` option with `lib.mkDefault true`. An explicit option wins.
+Other public modules such as `referenceDocs` retain their top-level names.
+Discover available web imports with `nix eval .#modules.web --apply builtins.attrNames`.
+
+Existing `flakeModules` and `flakeModuleGroups` imports still work and can
+be mixed with these names. For example, `modules.ui.frontend` and
+`flakeModules.frontend` share one module identity. Continue to import
+groups through `flakeModuleGroups`.
+
+## Dependencies by base module name
 
 [The graph](../module-graph.nix) declares the direct prerequisites. These
 are some of the important paths through it.
@@ -60,7 +79,10 @@ This keeps the import graph independent of evaluated options.
    enable it. Exporters do not need to import themselves. The graph gives
    each module a key scoped to this source tree and its name. Reuse that
    module through the graph instead of importing its raw definition.
-4. Exercise the import alone and alongside a second consumer of its
+4. For a framework backed by an existing switch, add its name to the
+   corresponding `namespace` list in `module-graph.nix`. These wrappers are
+   only exported to consumers so publishing the flake leaves the switches off.
+5. Exercise the import alone and alongside a second consumer of its
    prerequisites in [the graph tests](../tests/module-graph.nix).
 
 Run the focused checks from the repository root. They evaluate the module

@@ -5,11 +5,12 @@ enable [shared UI guidance](ai-skills.md), `gpui` and `gpui-async` at the
 flake level. This replaces the standalone `gpui` import.
 
 ```nix
-imports = [ inputs.my-nix.flakeModules.rust ];
-rust.gpui.enable = true;
+imports = [ inputs.my-nix.modules.rust.gpui ];
 ```
 
-This switch defaults to false and leaves Cargo dependencies unchanged.
+Use `modules.rust.default` for the base Rust toolchain. The existing
+`flakeModules.rust` import with `rust.gpui.enable = true;` is equivalent
+to `modules.rust.gpui`. Cargo dependencies remain unchanged.
 Existing local skill copies remain in place when a declaration is removed.
 
 Projects that import the Rust flake module get Kache by default. Set

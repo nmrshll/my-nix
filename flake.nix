@@ -17,7 +17,7 @@
       debug = true;
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
       inherit (graph) imports;
-      flake = { inherit (graph) flakeModules flakeModuleGroups templates; };
+      flake = { inherit (graph) modules flakeModules flakeModuleGroups templates; };
 
       perSystem = { config, l, self', ... }: {
         packages = l.flatMapPkgs config.expose.packages;
