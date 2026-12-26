@@ -25,8 +25,14 @@ let
   rustOnly = eval [ m.rust ];
   rust = rustOnly.allSystems.${system};
   uiOnly = eval [ m.ui ];
-  gpuiOnly = eval [ m.gpui ];
-  mixed = eval [ m.frontend m.gpui m.ui m.rust ];
+  gpui = { rust.gpui.enable = true; };
+  gpuiOnly = eval [ m.rust gpui ];
+  frameworks = [ "astro" "solidjs" "react" ];
+  browser = name: { web.${name}.enable = true; };
+  allTargets = [ m.rust gpui m.web ] ++ map browser frameworks;
+  mixed = eval (allTargets ++ [ m.frontend m.ui ]);
+  automatic = eval allTargets;
+  webBase = eval [ m.web ];
   skillNames = cfg: builtins.attrNames cfg.aiSkills.skills;
   expected = cfg: additions: builtins.sort builtins.lessThan (skillNames cfg ++ additions);
   nativeSkills = [ "gpui" "gpui-async" ];
@@ -73,12 +79,27 @@ let
       "ui-design-system"
     ] && !(uiOnly.allSystems.${system} ? web) && !(uiOnly.allSystems.${system} ? rust);
     frontend-skills = skillNames frontendOnly == expected uiOnly browserSkills;
-    rust-no-ui = skillNames rustOnly == skillNames (eval [ m.ai-skills ]);
+    rust-no-ui = !rustOnly.rust.gpui.enable && !(m ? gpui) && skillNames rustOnly == skillNames (eval [ m.ai-skills ]);
+    web-defaults = skillNames webBase == expected (eval [ m.ai-skills ]) [ "flawless-ui-ux" ]
+      && lib.all (name: !webBase.web.${name}.enable) frameworks
+      && !(webBase.aiSkills.agentsMd.fragments ? ui);
+    framework-alone = lib.all (name:
+      let cfg = eval [ m.web (browser name) ];
+      in skillNames cfg == expected frontendOnly [ "flawless-ui-ux" ]
+        && cfg.aiSkills.agentsMd.fragments ? ui
+        && lib.filter (key: cfg.aiSkills.agentsMd.fragments ? ${key}) frameworks == [ name ]
+        && singleInstaller cfg.allSystems.${system}
+    ) frameworks;
+    framework-composition = skillNames automatic == skillNames mixed
+      && singleInstaller automatic.allSystems.${system}
+      && lib.all (name: automatic.aiSkills.agentsMd.fragments ? ${name}) frameworks
+      && once "## UI implementation" automatic.aiSkills.agentsMd.fragments.ui;
+    framework-opt-out = !((per (allTargets ++ [ { aiSkills.enable = false; } ])).myDevShell.shellHooks ? ai-skills);
     gpui-alone = skillNames gpuiOnly == expected uiOnly nativeSkills
       && gpuiOnly.allSystems.${system} ? rust
       && !(gpuiOnly.allSystems.${system} ? web)
       && singleInstaller gpuiOnly.allSystems.${system};
-    mixed-ui = skillNames mixed == expected frontendOnly nativeSkills
+    mixed-ui = skillNames mixed == expected frontendOnly (nativeSkills ++ [ "flawless-ui-ux" ])
       && singleInstaller mixed.allSystems.${system}
       && once "## UI implementation" mixed.aiSkills.agentsMd.fragments.ui
       && overlays mixed.allSystems.${system} == overlays rust;

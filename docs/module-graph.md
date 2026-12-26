@@ -23,7 +23,6 @@ are some of the important paths through it.
 | `web` | [Web tooling](web.md), the Zellij launcher helper, Bash fragments, the package group for Flawless UI/UX and the skill installer |
 | `ui` | [Shared UI skills](ai-skills.md) and the skill installer |
 | `frontend` | `ui`, browser skills and the package group for Stageshow |
-| `gpui` | `ui`, `rust` and both GPUI skills |
 | `ai-skills` | Development shell and skill synchronization |
 | `rust` | Programming packages, Rust overlay, editor settings options and the base skill installer |
 | `solana` | The shared Rust overlay and its own tools and skills |
@@ -36,6 +35,16 @@ dotenv or editor hooks. Import `cli-tools` or `editors` for those hooks.
 The `utils` and `essentials` groups and the legacy `flakeModules.essentials`
 attribute set share the same module identities as direct imports.
 `ownPkgs2` keeps its historical package selection.
+
+## Framework selection
+
+Imports declare unconditional dependencies. For framework-specific guidance,
+use the flake-level switches in [web](web.md) and [Rust](rust.md).
+Each of `web.astro.enable`, `web.solidjs.enable` and `web.react.enable`
+requests frontend skills. `rust.gpui.enable` requests shared UI skills
+and both GPUI skills. The installer combines these requests with direct
+imports of `ui` and `frontend` before registering each bundle once.
+This keeps the import graph independent of evaluated options.
 
 ## Adding a module
 

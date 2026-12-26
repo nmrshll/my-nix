@@ -13,10 +13,42 @@ with builtins; let
   flakeModules.web = { lib, config, self, ... }: let
     skillsEnabled = config.aiSkills.enable;
   in {
-    aiSkills.skills.flawless-ui-ux = pkgs:
+    options.web = {
+      astro.enable = lib.mkEnableOption "Astro guidance and frontend skills";
+      solidjs.enable = lib.mkEnableOption "SolidJS guidance and frontend skills";
+      react.enable = lib.mkEnableOption "React guidance and frontend skills";
+    };
+
+    config.aiSkills.bundles = lib.mkIf
+      (config.web.astro.enable || config.web.solidjs.enable || config.web.react.enable)
+      [ "frontend" ];
+    config.aiSkills.agentsMd.fragments = {
+      astro = lib.mkIf config.web.astro.enable (lib.mkDefault ''
+        ## Astro
+
+        Keep static content in Astro components. Hydrate only interactive islands
+        and choose a client directive based on when the interaction is needed.
+      '');
+      solidjs = lib.mkIf config.web.solidjs.enable (lib.mkDefault ''
+        ## SolidJS
+
+        In Solid components, preserve reactive prop reads and use signals and
+        memos for state and derived values. Follow the SolidJS guide in Stageshow
+        for animated scenes.
+      '');
+      react = lib.mkIf config.web.react.enable (lib.mkDefault ''
+        ## React
+
+        In React components, derive values during render and use effects for
+        external synchronization. Follow Stageshow’s upstream React kit for
+        animated scenes.
+      '');
+    };
+
+    config.aiSkills.skills.flawless-ui-ux = pkgs:
       let cli = pkgs.own.flawless-ui-ux;
       in "${cli}/${cli.skillDir}";
-    aiSkills.agentsMd.fragments.flawless-ui-ux = lib.mkDefault ''
+    config.aiSkills.agentsMd.fragments.flawless-ui-ux = lib.mkDefault ''
       ## Web interface design
 
       For UI design and review, use the flawless-ui-ux skill in
@@ -24,7 +56,7 @@ with builtins; let
       The project development shell provides the `flawless-ui-ux` CLI.
     '';
 
-    perSystem = { pkgs, lib, config, bash, l, ... }:
+    config.perSystem = { pkgs, lib, config, bash, l, ... }:
       let
         cfg = config.web;
 

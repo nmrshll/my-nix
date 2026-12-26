@@ -26,32 +26,39 @@ aiSkills.skills.flawless-ui-ux = pkgs:
 
 In my-nix the local sources and the module live together in `modules/skills/`: one
 `default.nix` declares `ai-skills` and the bundles (`ui`, `frontend`,
-`artifact-design`, `git-xet`, `gpui`), and each skill is a directory beside
+`artifact-design`, `git-xet`), and each skill is a directory beside
 it.
 
 ## Choosing UI skills
 
-Import the most specific module for each target. The [module graph](module-graph.md)
-shares one copy of `ui` across browser and native targets.
+Choose framework options at the flake level. All systems share the same
+checkout and skill selection. Direct imports of `ui` and `frontend` are
+also available for projects that only need the skills.
 
-| Module | What it adds |
+| Module or option | What it adds |
 | --- | --- |
 | `flakeModules.ui` | Design systems, composition, navigation, responsive layout, accessibility, CJK typography, forms, empty and loading states, elevation and polish |
-| `flakeModules.gpui` | `ui`, the Rust environment, and both `gpui` and `gpui-async` |
+| `rust.gpui.enable` | Shared UI skills, `gpui` and `gpui-async` |
+| `web.astro.enable`, `web.solidjs.enable`, `web.react.enable` | Each adds frontend and shared UI skills plus its own AGENTS.md guidance |
 | `flakeModules.frontend` | `ui` plus browser design, chart rendering, HTML, mobile mockups, web apps and sites, including [Stageshow](https://github.com/benjitaylor/skills/tree/299140fafd08df55a9c234e610c3f64af3f45531/stageshow) for product illustrations and animated UI demos |
 | [`flakeModules.web`](web.md) | Node, a package manager, web scripts and the Flawless UI/UX skill and CLI |
 
-For a native GPUI app, import `inputs.my-nix.flakeModules.gpui` alone.
 For a project with native and browser targets, use
 
 ```nix
-imports = with inputs.my-nix.flakeModules; [ gpui frontend web ];
+imports = with inputs.my-nix.flakeModules; [ rust web ];
+rust.gpui.enable = true;
+web.astro.enable = true;
+web.solidjs.enable = true;
 ```
 
-The `ui` module supplies a default `aiSkills.agentsMd.fragments.ui` hint
+All four switches default to false. Multiple requests for the same bundle
+register its skills and guidance once, including explicit imports.
+
+The shared UI bundle supplies a default `aiSkills.agentsMd.fragments.ui` hint
 to use the target renderer's controls and layout when adapting examples.
 The shared guides retain their upstream web examples. Neither `ui` nor
-`gpui` enables the web toolchain. The `frontend` and `web` modules remain
+`rust.gpui.enable` enables the web toolchain. The `frontend` and `web` modules remain
 independent.
 
 ## Stageshow
@@ -65,7 +72,7 @@ skill, so a mixed workspace needs no flake-level framework switch.
 
 Shell entry does not install npm dependencies. To run the optional
 playground, follow the skill's README with Node 20.19 or newer.
-For both the playground and web tooling, import both modules.
+For web tooling, import `web` and enable the appropriate framework.
 
 ## Installation
 
@@ -182,7 +189,7 @@ registers skills also imports `ai-skills`, which contributes `feature-spec`.
 | `frontend` | `ui` plus browser skills and Stageshow |
 | `web` | Flawless UI/UX and its CLI |
 | `artifact-design` | `artifact-composition`, `pitch-deck` |
-| `gpui` | `ui` plus `gpui` and `gpui-async` |
+| `rust` with `rust.gpui.enable` | `ui` plus `gpui` and `gpui-async` |
 | `solana` | `anchor-test-surfpool`, `litesvm-test-setup` |
 
 The Open Design skills come from the same MIT-licensed

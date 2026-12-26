@@ -15,7 +15,25 @@ together, a filtered app), while these are the generic operations.
 
 The [module graph](module-graph.md) supplies the required package
 overlay, skill installer and Zellij helper. A minimal web shell can omit
-`essentials`. Import `frontend` separately for the design skill bundle.
+`essentials`.
+
+## Frameworks
+
+Set the framework switches at the flake level alongside `imports`.
+The checkout shares one set of skills across all systems.
+
+```nix
+imports = [ inputs.my-nix.flakeModules.web ];
+web.astro.enable = true;
+web.solidjs.enable = true;
+perSystem.web.apps.site = { dir = "."; port = 4321; };
+```
+
+Each of `web.astro.enable`, `web.solidjs.enable` and `web.react.enable`
+defaults to false. Enable any combination for framework-specific AGENTS.md
+guidance and the shared UI and frontend skills, including Stageshow.
+The project package manager still owns framework dependencies.
+Import `frontend` directly for browser skills without a framework selection.
 
 ## UI design and inspection
 

@@ -12,6 +12,8 @@ let
   aiSkills = { config, lib, self, ... }:
     let
       cfg = config.aiSkills;
+      useFrontend = builtins.elem "frontend" cfg.bundles;
+      useUI = useFrontend || builtins.elem "ui" cfg.bundles;
       skillDirectory = lib.types.addCheck lib.types.path
         (source: builtins.pathExists (source + "/SKILL.md"));
       normalizeFragment = name: value:
@@ -27,6 +29,13 @@ let
     in
     {
       options.aiSkills = {
+        # Direct imports and framework options can request the same bundle.
+        # Register its sources and AGENTS.md fragment only once.
+        bundles = lib.mkOption {
+          internal = true;
+          type = lib.types.listOf (lib.types.enum [ "ui" "frontend" ]);
+          default = [ ];
+        };
         enable = lib.mkEnableOption "copying declared AI skills into the consumer checkout" // {
           default = true;
         };
@@ -80,7 +89,12 @@ let
 
       config = {
         aiSkills.agentsMd.fragments.project-cache = lib.mkDefault ./project-cache.md;
-        aiSkills.skills.feature-spec = ./feature-spec;
+        aiSkills.agentsMd.fragments.ui = lib.mkIf useUI (lib.mkDefault uiGuidance);
+        aiSkills.skills = lib.mkMerge [
+          { feature-spec = ./feature-spec; }
+          (lib.mkIf useUI uiSkills)
+          (lib.mkIf useFrontend frontendSkills)
+        ];
         perSystem = { pkgs, ... }:
           let
             flakeHash = builtins.hashFile "sha256" (self.outPath + "/flake.nix");
@@ -167,58 +181,54 @@ PY
       };
     };
 
-  bundle = skills: {
-    aiSkills.skills = builtins.listToAttrs (map (name: {
+  bundle = skills: builtins.listToAttrs (map (name: {
       inherit name;
       value = skillsDir + "/${name}";
     }) skills);
+
+  uiSkills = bundle [
+    "accessibility-states"
+    "app-shell-navigation"
+    "artifact-composition" # Required by navigation and chart rendering.
+    "cjk-typography"
+    "craft-polish"
+    "design-system-baton"
+    "empty-states"
+    "form-layout"
+    "loading-skeleton"
+    "responsive-layout"
+    "surface-elevation"
+    "ui-design-system"
+  ];
+  uiGuidance = ''
+    ## UI implementation
+
+    Follow the target application's renderer and design system. In shared
+    UI skills, HTML, CSS and JSX examples illustrate browser implementations.
+    For native views, use the toolkit's controls, layout, focus management,
+    accessibility semantics and motion preferences. Check the result in
+    the target application.
+  '';
+
+  frontendSkills = bundle [
+    "chart-rendering"
+    "data-viz-recharts"
+    "design-reference-to-html"
+    "frontend-design-anti-slop"
+    "mobile-mock"
+    "product-web-app"
+    "product-website"
+    "static-website-ui"
+  ] // {
+    stageshow = pkgs: "${pkgs.own.stageshow}/stageshow";
   };
 
   flakeModules = {
     ai-skills = aiSkills;
-
-    ui = { lib, ... }: {
-      imports = [ (bundle [
-        "accessibility-states"
-        "app-shell-navigation"
-        "artifact-composition" # Required by navigation and chart rendering.
-        "cjk-typography"
-        "craft-polish"
-        "design-system-baton"
-        "empty-states"
-        "form-layout"
-        "loading-skeleton"
-        "responsive-layout"
-        "surface-elevation"
-        "ui-design-system"
-      ]) ];
-      aiSkills.agentsMd.fragments.ui = lib.mkDefault ''
-        ## UI implementation
-
-        Follow the target application's renderer and design system. In shared
-        UI skills, HTML, CSS and JSX examples illustrate browser implementations.
-        For native views, use the toolkit's controls, layout, focus management,
-        accessibility semantics and motion preferences. Check the result in
-        the target application.
-      '';
-    };
-
-    frontend = {
-      imports = [ (bundle [
-        "chart-rendering"
-        "data-viz-recharts"
-        "design-reference-to-html"
-        "frontend-design-anti-slop"
-        "mobile-mock"
-        "product-web-app"
-        "product-website"
-        "static-website-ui"
-      ]) ];
-      aiSkills.skills.stageshow = pkgs: "${pkgs.own.stageshow}/stageshow";
-    };
-    artifact-design = bundle [ "artifact-composition" "pitch-deck" ];
-    git-xet = bundle [ "huggingface-git-xet" ];
-    gpui = bundle [ "gpui" "gpui-async" ];
+    ui.aiSkills.bundles = [ "ui" ];
+    frontend.aiSkills.bundles = [ "frontend" ];
+    artifact-design.aiSkills.skills = bundle [ "artifact-composition" "pitch-deck" ];
+    git-xet.aiSkills.skills = bundle [ "huggingface-git-xet" ];
   };
 in
 {

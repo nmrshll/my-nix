@@ -16,7 +16,6 @@ let
     ai-skills = [ "devShell" ];
     ui = [ "ai-skills" ];
     frontend = [ "ui" "ownPkgs_aiAgents" ];
-    gpui = [ "ui" "rust" ];
     artifact-design = [ "ai-skills" ];
     git-xet = [ "ai-skills" ];
     git = [ "ai-skills" "bash" "exposePkgs" ];

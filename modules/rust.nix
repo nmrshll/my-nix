@@ -1,7 +1,14 @@
 # thisFlake:
 with builtins; let
-  flakeModules.rust = part@{ self, ... }: {
-    perSystem = { pkgs, config, l, lib, bash, ... }:
+  flakeModules.rust = part@{ self, lib, config, ... }: {
+    options.rust.gpui.enable = lib.mkEnableOption "GPUI and shared UI skills";
+    config.aiSkills = lib.mkIf config.rust.gpui.enable {
+      bundles = [ "ui" ];
+      skills.gpui = ./skills/gpui;
+      skills.gpui-async = ./skills/gpui-async;
+    };
+
+    config.perSystem = { pkgs, config, l, lib, bash, ... }:
       with builtins; let
         isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
         bin = mapAttrs (n: pkg: "${pkg}/bin/${n}") (scripts // { /* inherit (pkgs); */ });

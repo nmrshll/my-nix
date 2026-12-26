@@ -1,8 +1,15 @@
 # Rust development shells
 
-The `rust` module keeps the base skill installer and supplies no UI skills.
-For GPUI applications, `inputs.my-nix.flakeModules.gpui` imports `rust`
-and [shared UI guidance](ai-skills.md) and registers both GPUI skills.
+The `rust` module supplies the base skill installer. For GPUI applications
+enable [shared UI guidance](ai-skills.md), `gpui` and `gpui-async` at the
+flake level. This replaces the standalone `gpui` import.
+
+```nix
+imports = [ inputs.my-nix.flakeModules.rust ];
+rust.gpui.enable = true;
+```
+
+This switch defaults to false and leaves Cargo dependencies unchanged.
 Existing local skill copies remain in place when a declaration is removed.
 
 Projects that import the Rust flake module get Kache by default. Set
