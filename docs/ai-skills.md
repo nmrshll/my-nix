@@ -45,10 +45,6 @@ native timeline and a small TSX example. React projects use the original
 kit through `upstream.md`. This choice happens when the agent reads the
 skill, so a mixed workspace needs no flake-level framework switch.
 
-Existing local copies are preserved. To refresh one, move the old
-`.agents/skills/stageshow` outside the skills directory, run
-`sync-ai-skills` in the updated shell, then merge any local edits.
-
 Shell entry does not install npm dependencies. To run the optional
 playground, follow the skill's README with Node 20.19 or newer.
 For both the playground and web tooling, import both modules.
@@ -61,9 +57,30 @@ directories into `.agents/skills/` in that worktree. If a global skill
 directory contains exactly the same files, byte for byte, the hook skips the
 skill directory and the agent can use the global copy. A skill that differs
 in any supporting file is copied. Each installed copy is writable and can be
-tracked as part of the project. Existing entries are preserved,
-including local edits and symlinks. To refresh a copy, move it aside and
-re-enter the shell. To turn off the hook, set `aiSkills.enable = false`.
+tracked as part of the project. Set `aiSkills.enable = false` to turn
+off the hook.
+
+### Automatic updates
+
+On shell entry or `sync-ai-skills`, the installer compares each local
+skill with its last installed fingerprint. It stores fingerprints under
+`my-nix-skills/` in the worktree's private Git directory, outside the
+skill files. No running shell polls for upstream changes. Updates follow
+the source selected by the project's flake.
+
+- An unchanged skill follows the new source, including added and removed
+  files. An identical copy stays in place.
+- An edit, addition, deletion, executable-bit change, or symlink protects
+  the whole skill. Restore the original tree to resume automatic updates.
+  To merge changes manually, move the local directory outside
+  `.agents/skills/`, run `sync-ai-skills`, then reapply your edits.
+- On first sync, a matching copy is adopted. The exact original Stageshow
+  1.1.1 directory from before the SolidJS adaptation is also recognized by
+  its fingerprint in `modules/skills/legacy.json`. Other unrecognized
+  versions are preserved because the installer has no record of local edits.
+- Removing a declaration leaves existing project files in place.
+
+### Codex discovery
 
 After copying, the hook reads the frontmatter names of skills under the
 worktree root's `.agents/skills/`. It adds path-specific disable rules to

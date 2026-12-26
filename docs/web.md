@@ -18,7 +18,7 @@ together, a filtered app), while these are the generic operations.
 On shell entry the [skill installer](ai-skills.md) makes Flawless UI/UX
 available under `.agents/skills/flawless-ui-ux/` and adds a discovery
 hint to the managed project instructions. Identical global skills are
-reused and existing local copies are preserved. The separate `frontend`
+reused. Unedited local copies update automatically. The separate `frontend`
 bundle is optional. Set `aiSkills.enable = false;` to disable skill sync
 and omit the CLI and its shell hooks.
 

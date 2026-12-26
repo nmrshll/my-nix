@@ -90,13 +90,11 @@ let
             python = pkgs.python3.withPackages (ps: [ ps.pyyaml ps.tomlkit ]);
             # Keep package outputs lazy until the installer is built.
             sources = lib.mapAttrs (_: source: if lib.isFunction source then source pkgs else source) cfg.skills;
-            copyCommands = lib.mapAttrsToList
-              (name: source:
+            sourcesFile = pkgs.writeText "ai-skill-sources.json" (builtins.toJSON
+              (lib.mapAttrs (name: source:
                 if builtins.match "[a-z0-9][a-z0-9_-]*" name == null then
                   throw "aiSkills.skills: invalid skill directory name ${builtins.toJSON name}"
-                else
-                  "install_skill ${lib.escapeShellArg name} ${lib.escapeShellArg "${source}"}")
-              sources;
+                else "${source}") sources));
             skillSources = lib.escapeShellArgs (map (source: "${source}") (builtins.attrValues sources));
             fragmentsFile = pkgs.writeText "agents-md-fragments.json"
               (builtins.toJSON (builtins.mapAttrs normalizeFragment cfg.agentsMd.fragments));
@@ -121,29 +119,12 @@ let
               mkdir -p -- "$skills_dir"
               duplicates=$(${python}/bin/python3 ${../sync-codex-skills.py} --identical-sources ${skillSources})
 
-              install_skill() (
-                if [ ! -f "$2/SKILL.md" ]; then
-                  echo "ai-skills: missing $2/SKILL.md" >&2
-                  exit 1
-                fi
-                dest="$skills_dir/$1"
-                if [ -e "$dest" ] || [ -L "$dest" ]; then
-                  exit 0
-                fi
-                if [[ $'\n'"$duplicates"$'\n' == *$'\n'"$2"$'\n'* ]]; then
-                  exit 0
-                fi
-                staging=$(mktemp -d -- "$skills_dir/.$1.XXXXXX")
-                trap 'rm -rf -- "$staging"' EXIT
-                cp -R -- "$2/." "$staging/"
-                chmod -R u+w -- "$staging"
-                mv -T --no-clobber -- "$staging" "$dest"
-              )
-
-              ${lib.concatStringsSep "\n" copyCommands}
+              state="$(git rev-parse --absolute-git-dir)/my-nix-skills"
+              ${python}/bin/python3 ${../install-skills.py} "$skills_dir" "$state" \
+                ${sourcesFile} ${./legacy.json} <<< "$duplicates"
 
               # Manage a single gitignored section in .git/info/exclude for generated files.
-              exclude_file="$repo/.git/info/exclude"
+              exclude_file=$(git rev-parse --path-format=absolute --git-path info/exclude)
               mkdir -p -- "$(dirname "$exclude_file")"
               touch -- "$exclude_file"
               # Remove any previously managed section.
