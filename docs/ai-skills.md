@@ -38,7 +38,17 @@ The two modules are independent. Import either or both.
 | `flakeModules.frontend` | Design skills including [Stageshow](https://github.com/benjitaylor/skills/tree/299140fafd08df55a9c234e610c3f64af3f45531/stageshow) for product illustrations and animated UI demos |
 | [`flakeModules.web`](web.md) | Node, a package manager, web scripts and the Flawless UI/UX skill and CLI |
 
-Stageshow includes its React kit, examples, assets and filming scripts.
+Stageshow shares one set of upstream examples, references, assets and
+filming scripts. Its entry point follows the target app's framework and
+defaults to SolidJS for greenfield scenes. The SolidJS guide includes a
+native timeline and a small TSX example. React projects use the original
+kit through `upstream.md`. This choice happens when the agent reads the
+skill, so a mixed workspace needs no flake-level framework switch.
+
+Existing local copies are preserved. To refresh one, move the old
+`.agents/skills/stageshow` outside the skills directory, run
+`sync-ai-skills` in the updated shell, then merge any local edits.
+
 Shell entry does not install npm dependencies. To run the optional
 playground, follow the skill's README with Node 20.19 or newer.
 For both the playground and web tooling, import both modules.

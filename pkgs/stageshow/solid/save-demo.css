@@ -1,0 +1,36 @@
+.save-demo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.5rem;
+  overflow: hidden;
+  border: 1px solid #dedfe4;
+  border-radius: 1rem;
+  background: white;
+  color: #24252b;
+  font: 600 1rem/1.4 system-ui, sans-serif;
+}
+.save-demo-action {
+  position: relative;
+  min-width: 6ch;
+  padding: .5rem 1rem;
+  border-radius: .6rem;
+  text-align: center;
+  color: white;
+  background: #4140bd;
+}
+.save-demo-action svg {
+  position: absolute;
+  left: 66%;
+  top: 62%;
+  pointer-events: none;
+}
+.save-demo[data-phase="saved"] .save-demo-action { background: #116044; }
+.save-demo[data-phase="saved"] svg { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .save-demo-action { transition: transform 110ms, background-color 200ms; }
+  .save-demo-action svg { transition: transform 500ms cubic-bezier(.65,0,.1,1), opacity 180ms; }
+  .save-demo[data-phase="ready"] svg { transform: translate(-5rem, 1rem); }
+  .save-demo[data-phase="press"] .save-demo-action { transform: scale(.95); }
+}
