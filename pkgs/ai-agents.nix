@@ -4,6 +4,14 @@ with builtins; {
     # Missing from both pinned nixpkgs inputs.
     ownPkgs.flawless-ui-ux = {}: pkgs.callPackage ./flawless-ui-ux/package.nix { };
 
+    # Stageshow 1.1.1 is distributed as a skill directory outside nixpkgs.
+    ownPkgs.stageshow = {}: pkgs.fetchFromGitHub {
+      owner = "benjitaylor";
+      repo = "skills";
+      rev = "299140fafd08df55a9c234e610c3f64af3f45531";
+      hash = "sha256-23vysV6e5emspdlr4lOfaKc205ZTbFr8SKICwT6hLyY=";
+    };
+
     ownPkgs.freebuff-desktop = {}:
       if system != "aarch64-darwin" then null
       else pkgs.callPackage ./freebuff-desktop/package.nix { };

@@ -58,6 +58,10 @@ let
   bunCodegenScript = readScript bunSystem.expose.packages "web-codegen";
 
   checks = {
+    stageshow-frontend-only = withoutWeb.aiSkills.skills ? stageshow
+      && combined.aiSkills.skills ? stageshow
+      && !(configured.aiSkills.skills ? stageshow)
+      && lib.hasInfix "install-ai-skills" withoutWeb.allSystems.aarch64-darwin.myDevShell.scripts.sync-ai-skills;
     web-skill = configured.aiSkills.skills ? flawless-ui-ux
       && configured.aiSkills.agentsMd.fragments ? flawless-ui-ux
       && lib.hasInfix "install-ai-skills" system.myDevShell.scripts.sync-ai-skills;

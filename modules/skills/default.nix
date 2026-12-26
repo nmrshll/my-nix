@@ -200,28 +200,31 @@ PY
   flakeModules = {
     ai-skills = aiSkills;
 
-    frontend = bundle [
-      "accessibility-states"
-      "app-shell-navigation"
-      "artifact-composition" # Required by navigation and chart rendering.
-      "chart-rendering"
-      "cjk-typography"
-      "craft-polish"
-      "data-viz-recharts"
-      "design-reference-to-html"
-      "design-system-baton"
-      "empty-states"
-      "form-layout"
-      "frontend-design-anti-slop"
-      "loading-skeleton"
-      "mobile-mock"
-      "product-web-app"
-      "product-website"
-      "responsive-layout"
-      "static-website-ui"
-      "surface-elevation"
-      "ui-design-system"
-    ];
+    frontend = {
+      imports = [ (bundle [
+        "accessibility-states"
+        "app-shell-navigation"
+        "artifact-composition" # Required by navigation and chart rendering.
+        "chart-rendering"
+        "cjk-typography"
+        "craft-polish"
+        "data-viz-recharts"
+        "design-reference-to-html"
+        "design-system-baton"
+        "empty-states"
+        "form-layout"
+        "frontend-design-anti-slop"
+        "loading-skeleton"
+        "mobile-mock"
+        "product-web-app"
+        "product-website"
+        "responsive-layout"
+        "static-website-ui"
+        "surface-elevation"
+        "ui-design-system"
+      ]) ];
+      aiSkills.skills.stageshow = pkgs: "${pkgs.own.stageshow}/stageshow";
+    };
     artifact-design = bundle [ "artifact-composition" "pitch-deck" ];
     git-xet = bundle [ "huggingface-git-xet" ];
     gpui = bundle [ "gpui-async" ];

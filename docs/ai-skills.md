@@ -29,6 +29,22 @@ In my-nix the local sources and the module live together in `modules/skills/`: o
 `artifact-design`, `git-xet`, `gpui`), and each skill is a directory beside
 it.
 
+## Frontend and web
+
+The two modules are independent. Import either or both.
+
+| Module | What it adds |
+| --- | --- |
+| `flakeModules.frontend` | Design skills including [Stageshow](https://github.com/benjitaylor/skills/tree/299140fafd08df55a9c234e610c3f64af3f45531/stageshow) for product illustrations and animated UI demos |
+| [`flakeModules.web`](web.md) | Node, a package manager, web scripts and the Flawless UI/UX skill and CLI |
+
+Stageshow includes its React kit, examples, assets and filming scripts.
+Shell entry does not install npm dependencies. To run the optional
+playground, follow the skill's README with Node 20.19 or newer.
+For both the playground and web tooling, import both modules.
+
+## Installation
+
 Enter the default dev shell from the consumer's Git worktree, with the
 consumer's `flake.nix` at the worktree root. The hook copies missing
 directories into `.agents/skills/` in that worktree. If a global skill
