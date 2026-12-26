@@ -83,5 +83,4 @@ in {
     description = "Provision pinned Apple tools before loading a my-nix dev shell";
   };
   flake.flakeModules = { inherit xcode; };
-  imports = [ xcode ];
 }

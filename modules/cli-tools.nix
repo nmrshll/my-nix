@@ -1,42 +1,41 @@
-# thisFlake:
-{ l, ... }: with builtins; let
+with builtins; let
+  # shared zellij teardown helpers, spliced into zmux scripts: kill a
+  # process tree (children first) and tear down one named session
+  # gracefully (kill-session) with force fallback (delete-session
+  # --force) when it lingers
+  zmuxKillLib = ''
+    _zmux_kill_tree() {
+      _ksig="$1"; _kroot="$2"
+      for _kchild in $(pgrep -P "$_kroot" 2>/dev/null); do _zmux_kill_tree "$_ksig" "$_kchild"; done
+      kill "-$_ksig" "$_kroot" 2>/dev/null || true
+    }
+    _zmux_session_active() {
+      "$1" list-sessions 2>/dev/null | awk -v s="$2" 'NF && $1 == s { found = 1 } END { exit !found }'
+    }
+    _zmux_teardown_session() {
+      _tz="$1"; _ts="$2"
+      if ! _zmux_session_active "$_tz" "$_ts"; then
+        "$_tz" delete-session "$_ts" 2>/dev/null || true
+        return 0
+      fi
+      "$_tz" kill-session "$_ts" 2>/dev/null || true
+      _ti=0
+      while [ "$_ti" -lt 10 ]; do
+        _zmux_session_active "$_tz" "$_ts" || break
+        _ti=$((_ti + 1)); sleep 0.5
+      done
+      if _zmux_session_active "$_tz" "$_ts"; then
+        "$_tz" delete-session --force "$_ts" 2>/dev/null || true
+        sleep 1
+      fi
+      "$_tz" delete-session "$_ts" 2>/dev/null || true
+    }
+  '';
+
   flakeModules.cli-tools = {
-    perSystem = { pkgs, bash, ... }:
+    perSystem = { pkgs, bash, l, ... }:
       let
         bin = l.mapAttrs (n: pkg: "${pkg}/bin/${n}") (scripts // { inherit (pkgs) tmux; });
-
-        # shared zellij teardown helpers, spliced into zmux scripts: kill a
-        # process tree (children first) and tear down one named session
-        # gracefully (kill-session) with force fallback (delete-session
-        # --force) when it lingers
-        zmuxKillLib = ''
-          _zmux_kill_tree() {
-            _ksig="$1"; _kroot="$2"
-            for _kchild in $(pgrep -P "$_kroot" 2>/dev/null); do _zmux_kill_tree "$_ksig" "$_kchild"; done
-            kill "-$_ksig" "$_kroot" 2>/dev/null || true
-          }
-          _zmux_session_active() {
-            "$1" list-sessions 2>/dev/null | awk -v s="$2" 'NF && $1 == s { found = 1 } END { exit !found }'
-          }
-          _zmux_teardown_session() {
-            _tz="$1"; _ts="$2"
-            if ! _zmux_session_active "$_tz" "$_ts"; then
-              "$_tz" delete-session "$_ts" 2>/dev/null || true
-              return 0
-            fi
-            "$_tz" kill-session "$_ts" 2>/dev/null || true
-            _ti=0
-            while [ "$_ti" -lt 10 ]; do
-              _zmux_session_active "$_tz" "$_ts" || break
-              _ti=$((_ti + 1)); sleep 0.5
-            done
-            if _zmux_session_active "$_tz" "$_ts"; then
-              "$_tz" delete-session --force "$_ts" 2>/dev/null || true
-              sleep 1
-            fi
-            "$_tz" delete-session "$_ts" 2>/dev/null || true
-          }
-        '';
 
         # debug-bash = ''
         #   local var_name="$1"
@@ -293,8 +292,58 @@
           pc = ''${pkgs.process-compose}/bin/process-compose "$@" '';
         };
 
+        mkPc = commandSet:
+          let
+            processes = listToAttrs (map
+              (entry:
+                let name = entry.name or (l.strings.substring 0 20 entry.command);
+                in {
+                  inherit name;
+                  value = {
+                    command = entry.command;
+                  };
+                }
+              )
+              commandSet);
+            pcConfig = {
+              version = "0.5";
+              inherit processes;
+            };
+            yaml = pkgs.writeText "process-compose.yaml" (builtins.toJSON pcConfig);
+            cleanup-all = l.concatStringsSep "\n" (map
+              (entry:
+                if entry ? cleanup then entry.cleanup else ""
+              )
+              commandSet);
+          in
+          ''
+            ${cleanup-all}
+            set -x
+            ${pkgs.process-compose}/bin/process-compose up -f ${yaml}
+            ${cleanup-all}
+          '';
 
 
+        devDeps = [
+          # pkgs.own.oxmgr
+          pkgs.pstree
+          pkgs.process-compose
+        ];
+
+      in
+      {
+        config.extraLib = { inherit mkPc; };
+        config.bin = bin;
+        config.expose.packages = scripts;
+        config.myDevShell.buildInputs = devDeps ++ (attrValues scripts);
+        config.myDevShell.shellHooks.dotenv = ''. ${bin.dotenv}'';
+      };
+  };
+
+  # web-all uses the same launcher without activating the CLI tools or dotenv.
+  flakeModules.zmux = {
+    perSystem = { pkgs, l, ... }:
+      let
         # mkZmux [ { name; command; cleanup?; } ] (anonymous session, legacy)
         # mkZmux { session = "name"; commands = [ ... ]; } (named session:
         # any previous session with the same name - i.e. spawned by a
@@ -467,58 +516,12 @@
             ${launch}
             ${cleanup-all}
           '');
-
-        mkPc = commandSet:
-          let
-            processes = listToAttrs (map
-              (entry:
-                let name = entry.name or (l.strings.substring 0 20 entry.command);
-                in {
-                  inherit name;
-                  value = {
-                    command = entry.command;
-                  };
-                }
-              )
-              commandSet);
-            pcConfig = {
-              version = "0.5";
-              inherit processes;
-            };
-            yaml = pkgs.writeText "process-compose.yaml" (builtins.toJSON pcConfig);
-            cleanup-all = l.concatStringsSep "\n" (map
-              (entry:
-                if entry ? cleanup then entry.cleanup else ""
-              )
-              commandSet);
-          in
-          ''
-            ${cleanup-all}
-            set -x
-            ${pkgs.process-compose}/bin/process-compose up -f ${yaml}
-            ${cleanup-all}
-          '';
-
-
-        devDeps = [
-          # pkgs.own.oxmgr
-          pkgs.pstree
-          pkgs.process-compose
-        ];
-
-      in
-      {
-        config.extraLib = { inherit mkZmux mkPc; };
-        config.bin = bin;
-        config.expose.packages = scripts;
-        config.myDevShell.buildInputs = devDeps ++ (attrValues scripts);
-        config.myDevShell.shellHooks.dotenv = ''. ${bin.dotenv}'';
-      };
+      in { extraLib = { inherit mkZmux; }; };
   };
 
+  group = { inherit (flakeModules) cli-tools; };
 in
 {
   flake.flakeModules = flakeModules;
-  flake.flakeModuleGroups = { utils = flakeModules; essentials = flakeModules; };
-  imports = (attrValues flakeModules);
+  flake.flakeModuleGroups = { utils = group; essentials = group; };
 }

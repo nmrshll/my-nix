@@ -13,6 +13,10 @@ expect, and a set of `web-*` scripts. Repo-specific `dev`, `build` and zellij
 scripts keep their names: those encode project ordering (Rust API + Vite
 together, a filtered app), while these are the generic operations.
 
+The [module graph](module-graph.md) supplies the required package
+overlay, skill installer and Zellij helper. A minimal web shell can omit
+`essentials`. Import `frontend` separately for the design skill bundle.
+
 ## UI design and inspection
 
 On shell entry the [skill installer](ai-skills.md) makes Flawless UI/UX

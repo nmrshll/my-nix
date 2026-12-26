@@ -68,5 +68,4 @@ with builtins; let
 in
 {
   flake.flakeModules = flakeModules;
-  imports = (attrValues flakeModules);
 }

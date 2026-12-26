@@ -39,7 +39,7 @@ actions for tools missing from the machine-wide registry.
 
 ## Python
 
-Import `inputs.my-nix.flakeModules.python` alongside the essentials to add
+Import `inputs.my-nix.flakeModules.python` to add
 Python 3, pip and uv to a repository's development shell. Its cleanup app
 runs `pip cache purge` and `uv cache clean` unless mkspace handles those
 names. Both use the tools' configured cache directories. Local virtual

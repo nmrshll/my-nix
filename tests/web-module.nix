@@ -52,7 +52,8 @@ let
   # `pinned` carries an explicit port, so band checks only cover the hashed ones.
   autoPorts = builtins.attrValues (builtins.removeAttrs system.web.ports [ "pinned" ]);
 
-  readScript = set: name: builtins.readFile "${set.${name}}/bin/${name}";
+  # Inspect the generated script without building the package manager at evaluation time.
+  readScript = set: name: set.${name}.text;
   devScript = readScript scripts "web-dev";
   checkScript = readScript scripts "web-check";
   bunCodegenScript = readScript bunSystem.expose.packages "web-codegen";

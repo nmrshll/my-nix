@@ -90,10 +90,10 @@
       else throw "Invalid argument to hm_2_OS: ${toString v}";
 
     types = lib.types // {
-      nestedAttrs = type: lib.types.lazyAttrsOf (lib.types.oneOf [
+      nestedAttrs = type: (lib.types.lazyAttrsOf (lib.types.oneOf [
         type
         (types.nestedAttrs type)
-      ]);
+      ])) // { description = "nested attributes of ${type.description}"; };
     };
 
     constOpt = v: lib.mkOption { type = lib.types.unspecified; readOnly = true; default = v; };
@@ -136,5 +136,4 @@ in
   extraLib = mkLib { lib = lib; };
   flake.flakeModules = flakeModules;
   flake.flakeModuleGroups = { utils = flakeModules; essentials = flakeModules; };
-  imports = (attrValues flakeModules);
 }

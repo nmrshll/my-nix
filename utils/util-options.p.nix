@@ -2,8 +2,10 @@ with builtins; let
 
   # Let any module add overlays or extra packages / pkgs.lib.X to the pkgs perSystem arg.
   flakeModules.pkgsArg = { self, ... }: {
-    perSystem = { config, l, system, ... }:
-      let overlayType = l.mkOptionType { name = "nixpkgs-overlay"; description = "nixpkgs overlay"; check = l.isFunction; merge = l.mergeOneOption; };
+    perSystem = { config, lib, system, ... }:
+      let
+        l = lib // (import ./lib.p.nix { inherit lib; }).extraLib;
+        overlayType = l.mkOptionType { name = "nixpkgs-overlay"; description = "nixpkgs overlay"; check = l.isFunction; merge = l.mergeOneOption; };
       in {
         options.pkgs.extraPkgs = l.mkOption { type = l.types.nestedAttrs l.types.package; default = { }; };
         options.pkgs.overlays = l.mkOption { type = l.types.listOf overlayType; default = [ ]; };
@@ -74,18 +76,20 @@ with builtins; let
   # need to null out entries they don't use.
   # Per-platform `null` entries are kept as null under `pkgs.own.<name>`; they
   # are dropped from `expose.packages.own`. Plain (non-function) values still
-  # work via `unwrap`.
+  # work without wrapping them in a function.
 
   flakeModules.ownPkgsBase = { ... }: {
     config.perSystem = perSys@{ l, ... }:
-      let unwrap = v: if v == null then null else if builtins.isFunction v then v { } else v;
+      let
+        packages = builtins.mapAttrs (_: v: if builtins.isFunction v then v { } else v)
+          perSys.config.ownPkgs;
       in {
         options.ownPkgs = l.mkOption { type = l.types.attrsOf l.types.unspecified; default = { }; };
         config.pkgs.overlays = [
-          (final: prev: { own = (prev.own or { }) // builtins.mapAttrs (name: unwrap) perSys.config.ownPkgs; })
+          (final: prev: { own = (prev.own or { }) // packages; })
         ];
         # NOTE: the publish-all path; intentionally eager (forces every entry).
-        config.expose.packages.own = builtins.mapAttrs (name: unwrap) (l.filterAttrs (n: v: v != null) perSys.config.ownPkgs);
+        config.expose.packages.own = l.filterAttrs (_: v: v != null) packages;
       };
   };
 
@@ -103,22 +107,8 @@ with builtins; let
   flakeModules.ownPkgs_libs = { ... }: { imports = [ ../pkgs/libs-pkgs.nix ]; };
   flakeModules.ownPkgs_services = { ... }: { imports = [ ../pkgs/service-pkgs.nix ]; };
 
-  # Backwards-compat bundle: everything, as before. Downstream flakes that only
-  # need a subset can instead import `ownPkgsBase` plus just the
-  # `ownPkgs_<group>` modules they use (or nothing at all).
-  flakeModules.ownPkgs2 = { ... }: {
-    imports = [
-      flakeModules.ownPkgsBase
-      flakeModules.ownPkgs_aiProviders
-      flakeModules.ownPkgs_aiAgents
-      flakeModules.ownPkgs_cli
-      flakeModules.ownPkgs_editors
-      flakeModules.ownPkgs_gui
-      flakeModules.ownPkgs_genAi
-      flakeModules.ownPkgs_libs
-      flakeModules.ownPkgs_services
-    ];
-  };
+  # The graph supplies the imports of this compatibility bundle.
+  flakeModules.ownPkgs2 = { };
 
   # let any module extend the flakeModule/perSystem lib arg
   flakeModules.extraLib = { config, lib, /*flake-parts-lib, inputs,*/ ... }: {
@@ -186,15 +176,9 @@ with builtins; let
 
 in
 {
-  # NOTE: `ownPkgs2` is intentionally NOT part of the `utils`/`essentials`
-  # aliases below: it re-imports `ownPkgsBase` + the per-group modules, and
-  # anonymous function modules are not deduped, so including both would declare
-  # `options.ownPkgs` twice. `ownPkgs2` stays importable standalone for
-  # back-compat (`imports.my-nix.flakeModules.ownPkgs2` pulls in everything).
   flake.flakeModules = flakeModules;
   flake.flakeModuleGroups = {
     utils = removeAttrs flakeModules [ "ownPkgs2" ];
     essentials = removeAttrs flakeModules [ "ownPkgs2" ];
   };
-  imports = (attrValues (removeAttrs flakeModules [ "ownPkgsBase" ]));
 }

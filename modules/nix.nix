@@ -16,7 +16,7 @@ with builtins; let
           nbuild = ''nix build ".#$1" --impure --show-trace --accept-flake-config $NIX_OVERRIDES'';
         };
 
-        bin = scripts;
+        bin = mapAttrs (name: script: "${script}/bin/${name}") scripts;
 
       in
       {
@@ -34,5 +34,4 @@ in
 {
   flake.flakeModules = flakeModules;
   flake.flakeModuleGroups = { utils = flakeModules; essentials = flakeModules; };
-  imports = (attrValues flakeModules);
 }

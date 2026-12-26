@@ -37,5 +37,4 @@ in
 {
   flake.flakeModules = flakeModules;
   flake.flakeModuleGroups = { utils = flakeModules; essentials = flakeModules; };
-  imports = builtins.attrValues flakeModules;
 }

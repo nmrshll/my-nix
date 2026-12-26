@@ -1,6 +1,5 @@
 with builtins; let
   flakeModules.solana = part@{ l, ... }: {
-    imports = [ (import ./skills/default.nix).flake.flakeModules.ai-skills ];
     aiSkills.skills = {
       anchor-test-surfpool = ./skills/anchor-test-surfpool;
       litesvm-test-setup = ./skills/litesvm-test-setup;
@@ -426,9 +425,6 @@ with builtins; let
 
       in
       {
-        # imports = [ part.config.flakeModules.rust ];
-        pkgs.overlays = [ (import part.config.flakeInputsOf.my-nix.rust-overlay) ];
-
         packages = ownPkgs;
 
         myDevShell.env = lib.mapAttrs (_: lib.mkDefault) env;
@@ -449,5 +445,4 @@ with builtins; let
 in
 {
   flake.flakeModules = flakeModules;
-  imports = (attrValues flakeModules);
 }

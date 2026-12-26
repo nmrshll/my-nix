@@ -1,7 +1,7 @@
 # Reference documentation
 
-Import `inputs.my-nix.flakeModules.referenceDocs` alongside the my-nix dev shell
-module and configure the origins for each reference.
+Import `inputs.my-nix.flakeModules.referenceDocs` and configure the origins
+for each reference. The module imports the development shell automatically.
 
 ```nix
 referenceRepos.example.origins = {

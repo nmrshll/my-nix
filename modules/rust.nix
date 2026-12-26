@@ -1,7 +1,6 @@
 # thisFlake:
 with builtins; let
   flakeModules.rust = part@{ self, ... }: {
-    imports = [ ../pkgs/programming.nix (import ./skills/default.nix).flake.flakeModules.ai-skills ];
     aiSkills.skills = {
       gpui = ./skills/gpui;
       gpui-async = ./skills/gpui-async;
@@ -244,7 +243,6 @@ with builtins; let
           packages = crates; # expose caller's crates in caller outputs
 
           expose.packages = scripts // { customRust = defaultRust; };
-          pkgs.overlays = [ (import part.config.flakeInputsOf.my-nix.rust-overlay) ];
 
           myDevShell.cleanups = {
             cargo = {
@@ -351,5 +349,4 @@ with builtins; let
 in
 {
   flake.flakeModules = flakeModules;
-  imports = (attrValues flakeModules);
 }

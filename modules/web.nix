@@ -9,12 +9,10 @@
 # expect, and a set of `web-*` scripts. It does not replace a repo's own
 # `dev`/`build`/zellij aliases: those encode project-specific ordering, while
 # these scripts are the generic operations.
-{ l, self, ... }:
 with builtins; let
-  flakeModules.web = { lib, config, ... }: let
+  flakeModules.web = { lib, config, self, ... }: let
     skillsEnabled = config.aiSkills.enable;
   in {
-    imports = [ (import ./skills/default.nix).flake.flakeModules.ai-skills ];
     aiSkills.skills.flawless-ui-ux = pkgs:
       let cli = pkgs.own.flawless-ui-ux;
       in "${cli}/${cli.skillDir}";
@@ -507,5 +505,4 @@ with builtins; let
 in
 {
   flake.flakeModules = flakeModules;
-  imports = (attrValues flakeModules);
 }

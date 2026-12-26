@@ -26,9 +26,6 @@ let
           content;
     in
     {
-      key = builtins.unsafeDiscardStringContext "${toString ./default.nix}#ai-skills";
-      imports = [ (import ../devshell.nix).flake.flakeModules.devShell ];
-
       options.aiSkills = {
         enable = lib.mkEnableOption "copying declared AI skills into the consumer checkout" // {
           default = true;
@@ -171,7 +168,6 @@ PY
     };
 
   bundle = skills: {
-    imports = [ aiSkills ];
     aiSkills.skills = builtins.listToAttrs (map (name: {
       inherit name;
       value = skillsDir + "/${name}";
@@ -213,5 +209,4 @@ PY
 in
 {
   flake.flakeModules = flakeModules;
-  imports = builtins.attrValues flakeModules;
 }

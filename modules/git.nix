@@ -1,7 +1,6 @@
 # thisFlake:
 with builtins; let
   flakeModules.git = { lib, ... }: {
-    imports = [ (import ./skills/default.nix).flake.flakeModules.ai-skills ];
     aiSkills.skills = {
       changelog = ./skills/changelog;
       commit-messages = ./skills/commit-messages;
@@ -148,5 +147,4 @@ in
 {
   flake.flakeModules = flakeModules;
   flake.flakeModuleGroups = { utils = flakeModules; essentials = flakeModules; };
-  imports = (attrValues flakeModules);
 }

@@ -1,0 +1,75 @@
+# nix eval --impure --json --expr 'import ./tests/module-graph.nix {}'
+{ my ? builtins.getFlake (toString ./..), system ? "aarch64-darwin" }:
+let
+  inherit (my.inputs.nixpkgs) lib;
+  m = my.flakeModules;
+  essentials = builtins.attrValues my.flakeModuleGroups.essentials;
+  eval = imports: (my.inputs.fp.lib.evalFlakeModule {
+    inputs.self.outPath = ../.;
+    inputs.self.inputs.nixpkgs = my.inputs.nixpkgs;
+  } {
+    inherit imports;
+    systems = [ system ];
+  }).config;
+  per = imports: (eval imports).allSystems.${system};
+
+  # Both parents transitively need the installer, package collector and shell.
+  parents = [ { imports = [ m.frontend ]; } { imports = [ m.web ]; } ];
+  explicit = with m; [ ai-skills ownPkgsBase ownPkgs_aiAgents devShell web frontend ];
+  diamond = per parents;
+  repeated = per (parents ++ explicit);
+  grouped = per (essentials ++ parents);
+  compat = per (essentials ++ explicit ++ [ m.ownPkgs2 m.cli-tools ]);
+  webOnly = per [ m.web { perSystem.web.apps.demo.dir = "demo"; } ];
+  frontendOnly = eval [ m.frontend ];
+  rust = per [ m.rust ];
+  collector = per [ m.ownPkgsBase {
+    perSystem = { pkgs, ... }: {
+      ownPkgs.unsupported = { }: null;
+      ownPkgs.available = { }: pkgs.hello;
+    };
+  } ];
+
+  # Reproduce a minimal existing consumer that selected its own foundations.
+  minimal = per (with m; [ myLib moduleTypes extraLib pkgsArg devShell bash exposePkgs web ]);
+  packages = cfg: builtins.sort builtins.lessThan (map (pkg: pkg.name) cfg.myDevShell.buildInputs);
+  overlays = cfg: builtins.length cfg.pkgs.overlays;
+  once = needle: text: builtins.length (lib.splitString needle text) == 2;
+  singleInstaller = cfg: once "install-ai-skills" cfg.myDevShell.shellHooks.ai-skills;
+  checks = {
+    # Force module option checking even for modules not covered by a shell fixture.
+    standalone = lib.all (body: builtins.isAttrs (per [ body ]))
+      (builtins.attrValues (removeAttrs m [ "essentials" ]));
+    stable-aliases = lib.all (name:
+      let key = my.flakeModuleGroups.essentials.${name}.key;
+      in m.essentials.${name}.key == key
+        && (!(m ? ${name}) || m.${name}.key == key)
+        && (!(my.flakeModuleGroups.utils ? ${name}) || my.flakeModuleGroups.utils.${name}.key == key)
+    ) (builtins.attrNames my.flakeModuleGroups.essentials);
+    package-outputs = builtins.attrNames collector.expose.packages.own == [ "available" ];
+    bin-standalone = lib.hasSuffix "/bin/nbuild" (per [ m.nix ]).bin.nbuild;
+    web-alone = webOnly.ownPkgs ? flawless-ui-ux
+      && lib.hasInfix "zellij" webOnly.expose.packages.web-all.text
+      && singleInstaller webOnly && !(webOnly.myDevShell.shellHooks ? dotenv);
+    minimal-web = singleInstaller minimal && minimal.ownPkgs ? flawless-ui-ux
+      && builtins.isString minimal.devShells.default.drvPath
+      && !(minimal.myDevShell.shellHooks ? configure-editors);
+    frontend-alone = frontendOnly.aiSkills.skills ? stageshow
+      && !(frontendOnly.aiSkills.skills ? flawless-ui-ux)
+      && singleInstaller frontendOnly.allSystems.${system}
+      && !(frontendOnly.allSystems.${system} ? web);
+    shared-installer = lib.all singleInstaller [ diamond repeated grouped compat ];
+    shared-packages = packages diamond == packages repeated
+      && lib.count (pkg: (pkg.pname or null) == "flawless-ui-ux") diamond.myDevShell.buildInputs == 1;
+    shared-overlays = overlays diamond == overlays webOnly && overlays repeated == overlays webOnly
+      && overlays grouped == overlays compat;
+    shared-group-hooks = once "/bin/dotenv" compat.myDevShell.shellHooks.dotenv
+      && packages grouped == packages compat;
+    shared-rust-overlay = overlays (per [ m.rust m.solana ]) == overlays rust;
+    rust-alone = rust.ownPkgs ? kache && rust.myDevShell.cleanups ? cargo
+      && rust.vscode.settings ? "rust-analyzer.server.path"
+      && !(rust.myDevShell.shellHooks ? configure-editors);
+    opt-out = !((per (parents ++ [ { aiSkills.enable = false; } ])).myDevShell.shellHooks ? ai-skills);
+  };
+in
+lib.mapAttrs (name: ok: assert lib.assertMsg ok "module graph check failed: ${name}"; ok) checks

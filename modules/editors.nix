@@ -1,5 +1,18 @@
 # thisFlake:
 with builtins; let
+  flakeModules.editorSettings.perSystem = { lib, ... }: {
+    options.vscode.settings = lib.mkOption {
+      type = lib.types.attrs;
+      default = { };
+      description = "VSCode settings (local to repo)";
+    };
+    options.zed.settings = lib.mkOption {
+      type = lib.types.attrs;
+      default = { };
+      description = "Zed settings (local to repo, merged into .zed/settings.json)";
+    };
+  };
+
   flakeModules.editors = { ... }: {
     # TODO
     perSystem = { pkgs, config, lib, bash, ... }:
@@ -76,16 +89,6 @@ with builtins; let
 
       in
       {
-        options.vscode.settings = lib.mkOption {
-          type = lib.types.attrs;
-          default = { };
-          description = "VSCode settings (local to repo)";
-        };
-        options.zed.settings = lib.mkOption {
-          type = lib.types.attrs;
-          default = { };
-          description = "Zed settings (local to repo, merged into .zed/settings.json)";
-        };
         config = {
           inherit bin;
           # packages = scripts;
@@ -97,9 +100,9 @@ with builtins; let
       };
   };
 
+  group = { inherit (flakeModules) editors; };
 in
 {
   flake.flakeModules = flakeModules;
-  flake.flakeModuleGroups = { utils = flakeModules; essentials = flakeModules; };
-  imports = (attrValues flakeModules);
+  flake.flakeModuleGroups = { utils = group; essentials = group; };
 }

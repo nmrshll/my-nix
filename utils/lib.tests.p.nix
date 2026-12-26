@@ -26,7 +26,9 @@ let
 in
 {
   # TODO also wire the flatMapPkgs tests above into flake.checks.
-  perSystem = { pkgs, l, ... }: {
+  perSystem = { pkgs, l, system, ... }: {
+    checks.module-graph = pkgs.writeText "module-graph-tests.json" (builtins.toJSON
+      (import ../tests/module-graph.nix { my = inputs.self; inherit system; }));
     checks.bash-debug = pkgs.runCommand "bash-debug-tests" { } ''
       ${pkgs.bash}/bin/bash ${../tests/bash-debug.sh} ${pkgs.writeText "bash-debug-fragment" l.sh_use_dbg}
       touch "$out"

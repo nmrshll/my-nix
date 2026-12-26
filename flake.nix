@@ -10,53 +10,19 @@
   nixConfig.allow-unsafe-native-code-during-evaluation = true;
   nixConfig.allow-import-from-derivation = true;
 
-  outputs = inputs@{ fp, ... }: fp.lib.mkFlake { inherit inputs; } ({ lib, config, ... }:
+  outputs = inputs@{ fp, ... }: fp.lib.mkFlake { inherit inputs; } ({ lib, ... }:
     let
-      l = (import ./utils/lib.p.nix { lib = lib; }).extraLib;
-
-      # # NOTE: importApply injects thisFlake into module args (to distinguish from caller flake)
-      # flakeModules = mapAttrs (n: file: flake-parts-lib.importApply file { inherit inputs; }) {
-      #   cli-tools = ./modules/cli-tools.nix;
-      #   git = ./modules/git.nix;
-      #   editors = ./modules/editors.nix;
-      #   services = ./modules/services.nix;
-      #   rust = ./modules/rust.nix;
-      #   devshell = ./modules/devshell.nix;
-      # };
-      # pkgModules = [
-      #   (import ./pkgs/cli-pkgs.nix)
-      #   (import ./pkgs/editor-pkgs.nix)
-      #   (import ./pkgs/gui-pkgs.nix)
-      #   (import ./pkgs/libs-pkgs.nix)
-      #   (import ./pkgs/service-pkgs.nix)
-      # ];
-      parts = lib.flatten (map (dir: l.findNixFilesRec dir) [ /* ./pkgs */ ./utils ./modules ]);
-      # utilsModules = [
-      #   (import ./utils/lib.p.nix)
-      #   (import ./utils/util-options.p.nix)
-      #   (import ./utils/lib.darwin.p.nix)
-      # ];
-      extraFlakeModules.exposeInputs = { options.flakeInputsOf.my-nix = l.constOpt inputs; /* expose this flake's inputs to consumers */ };
-
-
-    in
-    {
+      graph = import ./module-graph.nix { inherit inputs lib; };
+    in {
       debug = true;
       systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" "x86_64-darwin" ];
-      imports = parts ++ [ extraFlakeModules.exposeInputs ];
+      inherit (graph) imports;
+      flake = { inherit (graph) flakeModules flakeModuleGroups templates; };
 
       perSystem = { config, l, self', ... }: {
         packages = l.flatMapPkgs config.expose.packages;
         # This tells Nix: "To check this flake, try to build all my packages"
         checks = self'.packages;
-      };
-
-      # TEMP: Compatibility for consumers predating the flakeModuleGroups rename.
-      flake.flakeModules.essentials = config.flake.flakeModuleGroups.essentials;
-
-      flake.flakeModuleGroups = {
-        utils = extraFlakeModules;
-        essentials = extraFlakeModules;
       };
     });
 }

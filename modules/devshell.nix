@@ -16,8 +16,6 @@ with builtins; let
         }
       '') config.allSystems;
 
-    # Deduplicate the exported module without colliding with the file that exports it.
-    key = builtins.unsafeDiscardStringContext "${toString ./devshell.nix}#devShell";
     perSystem = { lib, pkgs, config, ... }: {
       imports = [ ../git-hooks ];
       options = {
@@ -180,5 +178,4 @@ in
 {
   flake.flakeModules = flakeModules;
   flake.flakeModuleGroups = { utils = flakeModules; essentials = flakeModules; };
-  imports = (attrValues flakeModules);
 }
