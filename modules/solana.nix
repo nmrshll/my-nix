@@ -67,8 +67,8 @@ with builtins; let
                     PROTOC = "${pkgs.protobuf}/bin/protoc";
                     LIBUSB_NO_VENDOR = 1;
                     OPENSSL_NO_VENDOR = 1;
-                    CPPFLAGS = lib.optionals stdenv.hostPlatform.isDarwin "-isystem ${lib.getInclude stdenv.cc.libcxx}/include/c++/v1";
-                    LDFLAGS = lib.optionals stdenv.hostPlatform.isDarwin "-L${lib.getLib stdenv.cc.libcxx}/lib";
+                    CPPFLAGS = lib.optionalString stdenv.hostPlatform.isDarwin "-isystem ${lib.getInclude stdenv.cc.libcxx}/include/c++/v1";
+                    LDFLAGS = lib.optionalString stdenv.hostPlatform.isDarwin "-L${lib.getLib stdenv.cc.libcxx}/lib";
                   };
                   passthru = { inherit versions mkPkg; };
                 };
@@ -365,8 +365,8 @@ with builtins; let
                     find $out/bin/platform-tools-sdk/sbf/dependencies/platform-tools -type l ! -exec test -e {} \; -delete
                   '';
                   ROCKSDB_LIB_DIR = "${pkgs.rocksdb}/lib";
-                  CPPFLAGS = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin "-isystem ${pkgs.lib.getInclude pkgs.stdenv.cc.libcxx}/include/c++/v1";
-                  LDFLAGS = pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin "-L${pkgs.lib.getLib pkgs.stdenv.cc.libcxx}/lib";
+                  CPPFLAGS = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "-isystem ${pkgs.lib.getInclude pkgs.stdenv.cc.libcxx}/include/c++/v1";
+                  LDFLAGS = pkgs.lib.optionalString pkgs.stdenv.hostPlatform.isDarwin "-L${pkgs.lib.getLib pkgs.stdenv.cc.libcxx}/lib";
                   OPENSSL_NO_VENDOR = 1;
                   passthru = { inherit versions mkPkg; };
                 };
