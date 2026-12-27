@@ -66,6 +66,7 @@ struct CurfewTests {
         precondition(PlayerProcess.inspect(0) == nil)
         precondition(PlayerProcess.inspect(1) == nil)
 
+        precondition(Set(MediaGroup.allCases.filter(\.hideOnly)) == [.chatgpt, .editors])
         let editors = [
             "Zed.app/Contents/MacOS/zed": "dev.zed.Zed",
             "Visual Studio Code.app/Contents/MacOS/Code": "com.microsoft.VSCode",
@@ -98,14 +99,15 @@ struct CurfewTests {
                 try child.run()
                 defer { if child.isRunning { kill(child.processIdentifier, SIGKILL); child.waitUntilExit() } }
                 precondition(String(data: output.fileHandleForReading.availableData, encoding: .utf8) == "ready\n")
-                if name == "ChatGPT" {
+                if name == "ChatGPT" || editors[name] != nil {
+                    precondition(PlayerProcess.inspect(child.processIdentifier, bundleID: editors[name]) == nil)
                     precondition(PlayerProcess.inspect(child.processIdentifier) == nil)
                     precondition(!PlayerProcess.all().contains { $0.pid == child.processIdentifier })
                     precondition(child.isRunning)
                     continue
                 }
                 let target = PlayerProcess.inspect(child.processIdentifier)!
-                let expected: MediaGroup = editors[name] != nil ? .editors : (name == "mpv" ? .players : .previews)
+                let expected: MediaGroup = name == "mpv" ? .players : .previews
                 precondition(target.group == expected)
                 precondition(target.isStillRunning)
                 precondition(PlayerProcess.all().contains(target))

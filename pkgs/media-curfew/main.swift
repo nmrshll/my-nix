@@ -62,7 +62,7 @@ final class CurfewAgent: NSObject, NSApplicationDelegate {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        NSLog("Media Curfew: active, Preview/Quick Look 20:00–05:00; mpv/VLC 22:00–05:00; ChatGPT hidden 22:20–05:00; Zed/VS Code/Void 22:30–05:00 local time")
+        NSLog("Media Curfew: active, Preview/Quick Look 20:00–05:00; mpv/VLC 22:00–05:00; ChatGPT hidden 22:20–05:00; Zed/VS Code/Void hidden 22:30–05:00 local time")
         check()
     }
 
@@ -76,23 +76,25 @@ final class CurfewAgent: NSObject, NSApplicationDelegate {
         }
         let processes = PlayerProcess.all().filter { groups.contains($0.group) }
         let stopped = stopper.stop(processes)
-        let hideRequested = groups.contains(.chatgpt) && requestChatGPTHiding()
+        let hideRequested = requestHiding(for: groups.filter(\.hideOnly))
         if stopped || hideRequested {
             notice.show(message: groups.map { $0.notice }.joined(separator: "\n"))
         }
     }
 
-    private func requestChatGPTHiding() -> Bool {
+    private func requestHiding(for groups: [MediaGroup]) -> Bool {
+        guard !groups.isEmpty else { return false }
         var requested = false
         for app in NSWorkspace.shared.runningApplications {
             guard let executable = app.executableURL?.path,
-                  MediaGroup.matching(executable: executable, bundleID: app.bundleIdentifier) == .chatgpt,
+                  let group = MediaGroup.matching(executable: executable, bundleID: app.bundleIdentifier),
+                  groups.contains(group),
                   !app.isHidden else { continue }
             // Hiding is asynchronous; macOS can return false even when the
             // window is successfully hidden on the next event-loop pass.
             _ = app.hide()
             requested = true
-            NSLog("Media Curfew: requested ChatGPT hiding (pid %d); process continues", app.processIdentifier)
+            NSLog("Media Curfew: requested hiding for %@ (pid %d), process continues", app.localizedName ?? executable, app.processIdentifier)
         }
         return requested
     }

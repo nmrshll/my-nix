@@ -3,6 +3,13 @@ import Foundation
 enum MediaGroup: CaseIterable, Hashable {
     case players, previews, chatgpt, editors
 
+    var hideOnly: Bool {
+        switch self {
+        case .editors, .chatgpt: return true
+        case .players, .previews: return false
+        }
+    }
+
     var curfew: Curfew {
         switch self {
         case .editors: return Curfew(startHour: 22, startMinute: 30)
@@ -16,7 +23,7 @@ enum MediaGroup: CaseIterable, Hashable {
         switch self {
         case .previews: apps = "Preview and Quick Look"
         case .players: apps = "mpv and VLC"
-        case .editors: apps = "Zed, VS Code and Void"
+        case .editors: return "Zed, VS Code and Void are hidden until \(curfew.endLabel). They stay running."
         case .chatgpt: return "ChatGPT is hidden until \(curfew.endLabel). Its process stays running."
         }
         return "\(apps) are unavailable until \(curfew.endLabel)."
