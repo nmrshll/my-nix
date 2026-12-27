@@ -3,6 +3,10 @@
 Native macOS agent that closes Preview and Quick Look from **20:00 to 05:00**,
 and mpv and VLC from **22:00 to 05:00**, every day in the current local time zone.
 ChatGPT is hidden from **22:20 to 05:00** while its process stays running.
+Zed, Visual Studio Code and Void close from **22:30 to 05:00**, including on
+relaunch. Matching uses the app bundle ID or, when unavailable, the exact main
+executable path within the named app. Save edits before 22:30. Editors receive
+SIGTERM and then SIGKILL after two seconds if still running.
 Reactivating or reopening ChatGPT hides it again through the same launch,
 activation and timer checks. The agent does not send ChatGPT termination signals.
 Start times are inclusive and 05:00 is exclusive. Preview includes PDFs and
@@ -47,7 +51,7 @@ nix build --impure --no-write-lock-file \
 ```
 
 The check phase exhausts every minute of the day in three time zones, checks the
-London DST transitions, all three schedules and executable/bundle matching, and starts isolated dummy player
+London DST transitions, all four schedules and executable/bundle matching, and starts isolated dummy app
 processes to verify enumeration, identity validation, SIGTERM and SIGKILL. It does
 not change the clock or stop actual media players.
 

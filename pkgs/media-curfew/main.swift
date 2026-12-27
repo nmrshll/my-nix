@@ -62,7 +62,7 @@ final class CurfewAgent: NSObject, NSApplicationDelegate {
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.check() }
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer
-        NSLog("Media Curfew: active, Preview/Quick Look 20:00–05:00; mpv/VLC 22:00–05:00; ChatGPT hidden 22:20–05:00 local time")
+        NSLog("Media Curfew: active, Preview/Quick Look 20:00–05:00; mpv/VLC 22:00–05:00; ChatGPT hidden 22:20–05:00; Zed/VS Code/Void 22:30–05:00 local time")
         check()
     }
 

@@ -4,7 +4,7 @@
       if !pkgs.stdenv.hostPlatform.isDarwin then null else
       pkgs.swiftPackages.stdenv.mkDerivation {
         pname = "media-curfew";
-        version = "3";
+        version = "4";
         src = ./.;
         nativeBuildInputs = [ pkgs.swiftPackages.swift ];
         buildPhase = ''

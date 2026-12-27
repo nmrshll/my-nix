@@ -1,25 +1,38 @@
 import Foundation
 
 enum MediaGroup: CaseIterable, Hashable {
-    case players, previews, chatgpt
+    case players, previews, chatgpt, editors
 
     var curfew: Curfew {
         switch self {
+        case .editors: return Curfew(startHour: 22, startMinute: 30)
         case .players: return Curfew(startHour: 22)
         case .previews: return Curfew(startHour: 20)
         case .chatgpt: return Curfew(startHour: 22, startMinute: 20)
         }
     }
     var notice: String {
-        if self == .chatgpt {
-            return "ChatGPT is hidden until \(curfew.endLabel). Its process stays running."
+        let apps: String
+        switch self {
+        case .previews: apps = "Preview and Quick Look"
+        case .players: apps = "mpv and VLC"
+        case .editors: apps = "Zed, VS Code and Void"
+        case .chatgpt: return "ChatGPT is hidden until \(curfew.endLabel). Its process stays running."
         }
-        let apps = self == .previews ? "Preview and Quick Look" : "mpv and VLC"
         return "\(apps) are unavailable until \(curfew.endLabel)."
     }
 
     static func matching(executable: String, bundleID: String? = nil) -> MediaGroup? {
         let name = URL(fileURLWithPath: executable).lastPathComponent
+        // Before LaunchServices registers the app, match its full bundle suffix.
+        // Void shares the generic Electron executable name with unrelated apps.
+        if let id = bundleID, !id.isEmpty {
+            if ["dev.zed.Zed", "com.microsoft.VSCode", "com.void"].contains(id) { return .editors }
+        } else if executable.hasSuffix("/Zed.app/Contents/MacOS/zed")
+               || executable.hasSuffix("/Visual Studio Code.app/Contents/MacOS/Code")
+               || executable.hasSuffix("/Void.app/Contents/MacOS/Electron") {
+            return .editors
+        }
         // This Mac's ChatGPT.app shares a bundle ID with Codex; match its
         // executable, plus the standalone ChatGPT app's usual bundle ID.
         if name == "ChatGPT" || bundleID == "com.openai.chat" { return .chatgpt }

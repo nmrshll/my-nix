@@ -21,6 +21,8 @@ struct CurfewTests {
                 precondition(curfew.isBlocked(at: date, calendar: calendar) == (minute >= 1320 || minute < 300))
                 precondition(MediaGroup.previews.curfew.isBlocked(at: date, calendar: calendar)
                              == (minute >= 1200 || minute < 300))
+                precondition(MediaGroup.editors.curfew.isBlocked(at: date, calendar: calendar)
+                             == (minute >= 1350 || minute < 300))
                 precondition(MediaGroup.chatgpt.curfew.isBlocked(at: date, calendar: calendar)
                              == (minute >= 1340 || minute < 300))
             }
@@ -64,13 +66,28 @@ struct CurfewTests {
         precondition(PlayerProcess.inspect(0) == nil)
         precondition(PlayerProcess.inspect(1) == nil)
 
+        let editors = [
+            "Zed.app/Contents/MacOS/zed": "dev.zed.Zed",
+            "Visual Studio Code.app/Contents/MacOS/Code": "com.microsoft.VSCode",
+            "Void.app/Contents/MacOS/Electron": "com.void",
+        ]
+        for (path, id) in editors {
+            precondition(MediaGroup.matching(executable: "/tmp/renamed", bundleID: id) == .editors)
+            precondition(MediaGroup.matching(executable: "/Applications/" + path) == .editors)
+            precondition(MediaGroup.matching(executable: "/Applications/" + path, bundleID: "other") == nil)
+        }
+        for name in ["zed", "Code", "Electron", "Code Helper", "Void Helper"] {
+            precondition(MediaGroup.matching(executable: "/Other.app/Contents/MacOS/" + name) == nil)
+        }
+
         // Use isolated copies of this test binary as dummy players. Never signal
         // any real mpv/VLC process or change the system clock during tests.
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
-        for name in ["mpv", "Preview", "QuickLookUIService", "QuickLookUIHelper", "ChatGPT"] {
+        for name in ["mpv", "Preview", "QuickLookUIService", "QuickLookUIHelper", "ChatGPT"] + editors.keys.sorted() {
             let binary = dir.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: binary.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.copyItem(atPath: CommandLine.arguments[0], toPath: binary.path)
             for ignoresTerm in [false, true] {
                 let child = Process()
@@ -88,7 +105,8 @@ struct CurfewTests {
                     continue
                 }
                 let target = PlayerProcess.inspect(child.processIdentifier)!
-                precondition(target.group == (name == "mpv" ? .players : .previews))
+                let expected: MediaGroup = editors[name] != nil ? .editors : (name == "mpv" ? .players : .previews)
+                precondition(target.group == expected)
                 precondition(target.isStillRunning)
                 precondition(PlayerProcess.all().contains(target))
                 let wrongIdentity = PlayerProcess(pid: target.pid, startedSeconds: target.startedSeconds + 1,
