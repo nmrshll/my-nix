@@ -507,12 +507,25 @@ def sync_selected(root, directory, references, names):
 def main():
     references = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
     parser = argparse.ArgumentParser(prog="refs")
-    parser.add_argument("action", choices=["discover", "sync"])
+    parser.add_argument("action", choices=["list", "discover", "sync"])
     parser.add_argument("reference", nargs="?", choices=sorted(references), metavar="reference")
     parser.add_argument("--decisions-directory", type=Path, default=Path("reference-docs"),
                         help="directory for saved decisions, relative to the repository")
     parser.add_argument("--plain", action="store_true", help="print discovery results without keyboard review")
+    parser.add_argument("--tag", action="append", default=[], metavar="TAG",
+                        help="list only references matching every supplied tag")
     args = parser.parse_args(sys.argv[2:])
+    if args.action == "list":
+        if args.reference or args.plain:
+            parser.error("usage: refs list [--tag TAG ...]")
+        for name, reference in sorted(references.items()):
+            tags = reference.get("tags", [])
+            if all(tag in tags for tag in args.tag):
+                url = reference["origins"].get("repo", {}).get("url") or ""
+                print(name, url, ",".join(tags), sep="\t")
+        return 0
+    if args.tag:
+        parser.error("--tag is only supported by refs list")
     try:
         root = Path(git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
     except ValueError as error:
