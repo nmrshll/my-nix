@@ -33,6 +33,11 @@ let
         default = { };
         type = types.attrsOf (types.submodule {
           options.origins = mkOption { type = types.attrsOf origin; };
+          options.tags = mkOption {
+            type = types.listOf types.nonEmptyStr;
+            default = [ ];
+            description = "Labels for filtering references with refs list --tag.";
+          };
         });
         description = "Reference repositories and the origins of their documentation.";
       };

@@ -4,6 +4,7 @@ Import `inputs.my-nix.flakeModules.referenceDocs` and configure the origins
 for each reference. The module imports the development shell automatically.
 
 ```nix
+referenceRepos.example.tags = [ "desktop" "rust" ];
 referenceRepos.example.origins = {
   home.url = "https://example.org/";
   repo.url = "https://github.com/example/project";
@@ -16,6 +17,12 @@ referenceRepos.example.origins = {
   };
 };
 ```
+
+Run `refs list` to print the configured references in name order without
+fetching anything. Each line contains the name, repository URL and comma-separated
+tags, separated by tabs. Tags are optional. Use `refs list --tag desktop --tag rust`
+to select references with both tags. Matching is exact and case-sensitive.
+No matches produce no output and a successful exit.
 
 An origin with a URL caches its landing page. The `repo` origin reads
 `README.md` from `.cache/checkout/<name>/` at the checked-out commit. Set
