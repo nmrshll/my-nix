@@ -21,13 +21,18 @@ storage-sync
 storage-sync
 grep -qxF '*.txt whitespace=-blank-at-eol' .gitattributes
 echo plain > 'a file.txt'
-echo tiny > tiny.PNG
-git add .gitattributes 'a file.txt' tiny.PNG
+mkdir -p assets
+if [ "$(git check-attr filter -- tiny.PNG)" != "tiny.PNG: filter: lfs" ]; then
+  echo misplaced > tiny.PNG
+  if git add tiny.PNG; then exit 1; fi
+fi
+echo tiny > assets/tiny.PNG
+git add .gitattributes 'a file.txt' assets/tiny.PNG
 git show ':a file.txt' | grep -qx plain
-git show :tiny.PNG | grep '^oid sha256:'
+git show :assets/tiny.PNG | grep '^oid sha256:'
 git commit -qm valid
 assets-check
-echo changed >> tiny.PNG
+echo changed >> assets/tiny.PNG
 if assets-check; then exit 1; fi
 printf 'binary\0' > binary.txt
 if git add binary.txt; then exit 1; fi

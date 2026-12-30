@@ -5,6 +5,10 @@ let
     type = types.listOf types.str;
     default = [ ];
   };
+  common = formats "png jpg jpeg webp gif bmp tga tif tiff exr hdr ico wav ogg mp3 flac mp4 webm mov ttf otf woff woff2 exe dll pdb so dylib a lib bin zip 7z rar tar gz xz zst pdf doc docx pptx xlsx";
+  game = formats "dds ktx ktx2 texture bank spv snapshot pk3 bsp aas qvm roq";
+  # Reserve known payloads in code even when a project routes LFS by path only.
+  guard = extensions: map (ext: "*.${ext}") extensions;
   formats = s: lib.filter (x: x != "") (lib.splitString " " s);
 in
 {
@@ -41,10 +45,15 @@ in
             default = [ ];
           };
           reservedCodeDirs = strings;
-          reservedCodePaths = strings;
+          reservedCodePaths = mkOption {
+            type = types.listOf types.str;
+            apply = xs: lib.sort builtins.lessThan (lib.unique xs);
+            default = [ ];
+          };
         };
         config = {
-          assetStorage.lfs.extensions = formats "png jpg jpeg webp gif bmp tga tif tiff exr hdr ico wav ogg mp3 flac mp4 webm mov ttf otf woff woff2 exe dll pdb so dylib a lib bin zip 7z rar tar gz xz zst pdf doc docx pptx xlsx";
+          assetStorage.lfs.extensions = common;
+          assetStorage.reservedCodePaths = guard common;
           perSystem =
             { pkgs, config, ... }:
             let
@@ -55,9 +64,14 @@ in
                 pkgs.python3
               ];
               settings = pkgs.writeText "asset-storage.json" (builtins.toJSON policy);
+              implementation = pkgs.runCommand "asset-storage-policy" { } ''
+                mkdir -p "$out"
+                cp ${./storage.py} "$out/storage_policy.py"
+                cp ${settings} "$out/policy.json"
+              '';
               driver = pkgs.writeShellScript "asset-storage" ''
                 export PATH="${lib.makeBinPath tools}:$PATH"
-                exec ${pkgs.python3}/bin/python3 ${./storage.py} ${settings} "$@"
+                exec ${pkgs.python3}/bin/python3 ${implementation}/storage_policy.py "$@"
               '';
               commands = {
                 setup-repository = config.myDevShell.scripts.setup-git-hooks;
@@ -76,6 +90,7 @@ in
               programs = builtins.mapAttrs script commands;
             in
             {
+              myDevShell.env.ASSET_STORAGE_POLICY = "${implementation}";
               myDevShell.buildInputs = tools;
               myDevShell.scripts = programs;
               apps = lib.mapAttrs (name: body: {
@@ -99,7 +114,8 @@ in
         };
       };
     game = {
-      assetStorage.lfs.extensions = formats "dds ktx ktx2 texture bank spv snapshot pk3 bsp aas qvm roq";
+      assetStorage.lfs.extensions = game;
+      assetStorage.reservedCodePaths = guard (game ++ formats "arena ase blend bot crosshair cube dat fbx glb gltf icns iqm map md3 md4 md5anim md5mesh mdc mds mesh obj prt rad shader skin srf svg voice");
     };
     threeD.assetStorage.lfs.extensions = formats "glb gltf obj fbx mesh cube";
     blender.assetStorage.lfs.extensions = [ "blend" ];

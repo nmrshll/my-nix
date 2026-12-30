@@ -35,3 +35,11 @@ Re-enter the shell after policy changes. Run `check-storage` for the index,
 Only `assets-fetch` explicitly pulls LFS objects from the configured remote.
 Setup neither creates remotes nor pushes. Run `bash /path/to/my-nix/tests/asset-storage.sh`
 in the consumer shell for disposable integration tests.
+
+For directory-only storage set `assetStorage.lfs.extensions = lib.mkForce [];`
+and list the allowed directories in `assetStorage.lfs.paths`. Known payload
+extensions remain reserved by the code validator. Add project-specific patterns
+such as `"*.ixpl"` to `reservedCodePaths` for additional case-insensitive
+extension guards. Shell and CI tests can
+import `storage_policy.py` from `ASSET_STORAGE_POLICY`, the packaged policy
+directory. Its `check-tree DIRECTORY` command validates code-only exports.

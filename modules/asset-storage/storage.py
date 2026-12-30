@@ -10,7 +10,7 @@ import shutil
 import subprocess
 import sys
 
-POLICY = json.loads(Path(sys.argv[1]).read_text())
+POLICY = json.loads(Path(__file__).with_name("policy.json").read_text())
 FILTER = POLICY["codeFilter"]
 MAX_CODE_BYTES = POLICY["maxCodeBytes"]
 PAYLOAD_SUFFIXES = {"." + ext for ext in POLICY["lfs"]["extensions"]}
@@ -36,7 +36,9 @@ def matcher(paths, flags=0):
     return re.compile("|".join(patterns) or "(?!)", flags).fullmatch
 
 
-reserved_code_path = matcher(POLICY["reservedCodePaths"])
+# Extension guards are case-insensitive. Other path rules follow Git casing.
+RESERVED_SUFFIXES = {p[1:] for p in POLICY["reservedCodePaths"] if re.fullmatch(r"\*\.[a-z0-9]+", p)}
+reserved_code_path = matcher(p for p in POLICY["reservedCodePaths"] if not (p.startswith("*.") and p[1:] in RESERVED_SUFFIXES))
 asset_path = matcher(POLICY["lfs"]["paths"])
 code_exception = matcher(POLICY["codeExceptions"])
 forbidden = matcher(POLICY["forbidden"]["paths"], re.I)
@@ -71,12 +73,16 @@ def synchronize():
     path.write_text(old)
 
 
+def payload_extension(path, extensions):
+    name = PurePosixPath(path)
+    return (name.suffix.lower() in extensions
+            or (".so" in extensions and ".so." in name.name.lower()))
+
+
 def is_asset(path):
     if code_exception(path):
         return False
-    name = PurePosixPath(path)
-    return bool(asset_path(path) or name.suffix.lower() in PAYLOAD_SUFFIXES
-                or (".so" in PAYLOAD_SUFFIXES and ".so." in name.name.lower()))
+    return bool(asset_path(path) or payload_extension(path, PAYLOAD_SUFFIXES))
 
 
 POINTER = re.compile(rb"version https://git-lfs.github.com/spec/v1\noid sha256:[0-9a-f]{64}\nsize [0-9]+\n")
@@ -91,6 +97,8 @@ def check_code(path, data):
     if (forbidden(path) or is_asset(path) or reserved_code_path(path)
             or any(part.lower() in PAYLOAD_DIRS for part in name.parts)):
         raise ValueError(f"{path}: asset/build/cache directory is not allowed in code Git")
+    if payload_extension(path, RESERVED_SUFFIXES):
+        raise ValueError(f"{path}: payload extension outside allowed LFS paths")
     if len(data) > MAX_CODE_BYTES:
         raise ValueError(f"{path}: exceeds the {MAX_CODE_BYTES}-byte code limit")
     if b"\0" in data:
@@ -217,7 +225,7 @@ def check_push(updates):
 
 
 def clean_driver():
-    return shlex.join([sys.executable, *sys.argv[:2], "clean", "--"]) + " %f"
+    return shlex.join([sys.executable, sys.argv[0], "clean", "--"]) + " %f"
 
 
 def setup():
@@ -264,12 +272,27 @@ def verify_asset(path, pointer):
 
 
 def main(command, *args):
+    if command == "check-tree":
+        root = Path(*args)
+        if len(args) != 1 or attributes() not in (root / ".gitattributes").read_text():
+            raise ValueError("Invalid source tree or storage attributes")
+        for path in root.rglob("*"):
+            if path.is_symlink():
+                raise ValueError(f"{path}: source symlink")
+            if path.is_file():
+                with path.open("rb") as stream:
+                    check_code(path.relative_to(root).as_posix(), stream.read(MAX_CODE_BYTES + 1))
+        return
     if command != "clean" and args:
         raise ValueError(f"{command} does not accept additional arguments")
     if command == "clean":
         data = sys.stdin.buffer.read(MAX_CODE_BYTES + 1)
         check_code(args[-1], data)
         sys.stdout.buffer.write(data)
+    elif command == "index":
+        check_index()
+    elif command == "updates":
+        check_push(sys.stdin)
     elif command == "setup":
         setup()
     elif command == "sync":
@@ -291,6 +314,6 @@ def main(command, *args):
 
 if __name__ == "__main__":
     try:
-        main(*sys.argv[2:])
+        main(*sys.argv[1:])
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Storage policy: {exc}")
