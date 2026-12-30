@@ -32,6 +32,17 @@ in
             type = types.ints.positive;
             default = 2097152;
           };
+          versionedAttributes = mkOption {
+            description = "Use each tree's own Git attributes instead of generating routing rules.";
+            default = null;
+            type = types.nullOr (types.submodule {
+              options.legacyThrough = mkOption {
+                description = "Last commit whose ancestors may lack the ordinary code filter.";
+                type = types.nullOr (types.strMatching "[0-9a-f]{40}([0-9a-f]{24})?");
+                default = null;
+              };
+            });
+          };
           lfs.paths = strings;
           lfs.extensions = mkOption {
             type = types.listOf (types.strMatching "[a-z0-9]+");
@@ -76,10 +87,11 @@ in
               commands = {
                 setup-repository = config.myDevShell.scripts.setup-git-hooks;
                 check-storage = ''exec ${driver} check "$@"'';
-                storage-sync = ''exec ${driver} sync "$@"'';
                 storage-history = ''exec ${driver} history "$@"'';
                 assets-fetch = ''exec ${driver} fetch "$@"'';
                 assets-check = ''exec ${driver} verify "$@"'';
+              } // lib.optionalAttrs (policy.versionedAttributes == null) {
+                storage-sync = ''exec ${driver} sync "$@"'';
               };
               script = name: body: ''
                 set -eu

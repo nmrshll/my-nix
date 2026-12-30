@@ -43,3 +43,16 @@ such as `"*.ixpl"` to `reservedCodePaths` for additional case-insensitive
 extension guards. Shell and CI tests can
 import `storage_policy.py` from `ASSET_STORAGE_POLICY`, the packaged policy
 directory. Its `check-tree DIRECTORY` command validates code-only exports.
+
+For repositories that maintain their own Git attributes, set
+`assetStorage.versionedAttributes = {};`. Edit and stage .gitattributes
+directly. This replaces generated routing from `lfs.paths`, `lfs.extensions`
+and `codeExceptions` and omits `storage-sync`. Git determines line endings.
+Forbidden paths match case exactly except for extension globs such as
+`*.dna`. Code guards and pointer checks still apply.
+
+In this mode `storage-history` defaults to all refs. Pass a revision or range
+to narrow the audit. Each commit uses its own attributes. If early commits
+predate the source filter, set `assetStorage.versionedAttributes.legacyThrough`
+to the last such commit's full ID. Only that commit and its ancestors may
+omit the source filter. The index always requires it for ordinary files.
