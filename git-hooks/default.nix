@@ -66,7 +66,8 @@ let
   install = pkgs.writeShellScript "setup-git-hooks" ''
     set -eu
     export PATH="${lib.makeBinPath ([ pkgs.git ] ++ lib.optional cfg.lfs.enable pkgs.git-lfs)}:$PATH"
-    exec ${pkgs.python3}/bin/python3 ${./install.py} ${bundle} ${lfsArgs}
+    ${pkgs.python3}/bin/python3 ${./install.py} ${bundle} ${lfsArgs}
+    ${cfg.afterInstall}
   '';
 in {
   options.myDevShell.git = {
@@ -76,6 +77,11 @@ in {
       description = "Named actions by Git event. Lower order runs first, then lexical action name.";
     };
     lfs.enable = lib.mkEnableOption "Git LFS upload and checkout actions";
+    afterInstall = mkOption {
+      type = types.lines;
+      default = "";
+      description = "Checkout setup after successful installation of managed hooks.";
+    };
     activation = mkOption {
       type = types.lines;
       readOnly = true;

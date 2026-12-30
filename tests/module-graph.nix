@@ -62,7 +62,21 @@ let
   overlays = cfg: builtins.length cfg.pkgs.overlays;
   once = needle: text: builtins.length (lib.splitString needle text) == 2;
   singleInstaller = cfg: once "install-ai-skills" cfg.myDevShell.shellHooks.ai-skills;
+  game = eval [ ns.game.default ];
+  combined = eval [ ns.game.threeD ns.threeD.game ns.asset-storage.default ];
+  tools = eval [ ns.threeD.blender ns.threeD.unreal ];
   checks = {
+    game-storage = game.aiSkills.skills ? huggingface-git-xet
+      && game.allSystems.${system}.myDevShell.git.lfs.enable
+      && !(builtins.elem "blend" game.assetStorage.lfs.extensions);
+    threeD-game = ns.game.threeD.key == ns.threeD.game.key
+      && combined.assetStorage == (eval [ ns.game.default ns.threeD.default ]).assetStorage
+      && lib.count (x: x == "png") combined.assetStorage.lfs.extensions == 1
+      && builtins.elem "glb" combined.assetStorage.lfs.extensions;
+    threeD-tools = builtins.elem "blend" tools.assetStorage.lfs.extensions
+      && builtins.elem "uasset" tools.assetStorage.lfs.extensions
+      && !(builtins.elem "pk3" tools.assetStorage.lfs.extensions);
+
     # Force module option checking even for modules not covered by a shell fixture.
     standalone = lib.all (body: builtins.isAttrs (per [ body ]))
       (builtins.attrValues (removeAttrs m [ "essentials" ]));

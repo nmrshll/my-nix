@@ -17,6 +17,12 @@ let
     ui = [ "ai-skills" ];
     frontend = [ "ui" "ownPkgs_aiAgents" ];
     artifact-design = [ "ai-skills" ];
+    asset-storage = [ "git" "git-xet" "devShell" ];
+    game = [ "asset-storage" ];
+    threeD = [ "asset-storage" ];
+    blender = [ "threeD" ];
+    unreal = [ "threeD" ];
+    game-threeD = [ "game" "threeD" ];
     git-xet = [ "ai-skills" ];
     git = [ "ai-skills" "bash" "exposePkgs" ];
     zmux = [ "myLib" ];
@@ -91,6 +97,7 @@ let
     imports = [ modules.${parent} ];
     config.${parent}.${feature}.enable = lib.mkDefault true;
   });
+  storageModules = [ "asset-storage" "game" "threeD" "blender" "unreal" "game-threeD" ];
   select = names: builtins.intersectAttrs names modules;
   withInputs = names: select names // { inherit (modules) exposeInputs; };
   groups = {
@@ -100,7 +107,17 @@ let
 in
 assert builtins.all (check [ ]) (builtins.attrNames (definitions // requires));
 {
-  modules = removeAttrs (select public) [ "frontend" "artifact-design" ] // {
+  modules = removeAttrs (select public) ([ "frontend" "artifact-design" ] ++ storageModules) // {
+    asset-storage.default = modules.asset-storage;
+    game = {
+      default = modules.game;
+      threeD = modules.game-threeD;
+    };
+    threeD = {
+      default = modules.threeD;
+      inherit (modules) blender unreal;
+      game = modules.game-threeD;
+    };
     web = namespace "web" [ "astro" "solidjs" "react" "playwright" ];
     rust = namespace "rust" [ "gpui" ];
     ui = {
@@ -112,5 +129,6 @@ assert builtins.all (check [ ]) (builtins.attrNames (definitions // requires));
   flakeModuleGroups = groups;
   templates = collect (part: part.templates or { });
   # Test modules only run in the publishing flake.
-  imports = builtins.attrValues modules ++ files.right;
+  # The publishing checkout is not itself an asset repository.
+  imports = builtins.attrValues (removeAttrs modules storageModules) ++ files.right;
 }
